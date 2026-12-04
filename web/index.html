@@ -49,6 +49,11 @@
     <article><h3>Der eigene Betrieb</h3><p>Hier setzt Zero-Layer an. Für welches Ziel und welche Version hat unser Team genau diese Datei freigegeben? Das Beispiel misst den Stopp einer lokalen Ablage. Über einen Ausfall von Bitcoin oder dessen Geschwindigkeit sagt dieser Versuch nichts aus.</p></article>
     <p class="sources"><a href="https://bitcoincore.org/en/download/">Bitcoin Core · Releaseprüfung</a> <a href="https://bitcoin.org/en/full-node">Bitcoin · Full Nodes</a></p></div>
   </section>
+  <section class="evidence" id="werft"><div><p class="eyebrow">LUCINETA / NÄCHSTER PROTOTYP</p><h2>Eine Werft für<br>Wormhole-Beweise.</h2><p>Eine Wallet kann einen Zahlungsbeweis selbst erzeugen. Ein eigener LUCINETA-Dienst könnte die fertigen Pakete mehrerer Wallets bündeln und den Nutzern zeigen, welche Teile die Chain abgewickelt hat.</p></div>
+    <div><h3>Wofür ein Betreiber bezahlt würde</h3><p>Das Quantus-Whitepaper beschreibt öffentliche Bündel mit bis zu 53 privaten Paketen. Für erfolgreich abgewickelte Anteile sieht das Protokoll eine mögliche Aggregatorvergütung vor. Der Betreiber stellt dafür Rechenzeit und einen verlässlichen Einreichungsdienst bereit.</p>
+    <h3>Woran wir den Prototyp messen</h3><p>Zwei eigene Testwallets liefern je ein Paket. In einem lokalen Entwicklungsnetz vergleicht der Betreiber die Empfängergutschriften und seine Gebühr vor und nach der Abwicklung. Zero-Layer soll dabei die Version des eingesetzten Workers absichern. Bisher gemessen ist die Release-Freigabe.</p>
+    <p class="sources"><a href="https://www.quantus.com/whitepaper/v0.4.1/">Quantus · Aggregator Flow</a> <a href="https://docs.quantus.com/deep-dives/wormhole/">Wormhole · Gebührenregel</a></p></div>
+  </section>
   <section class="run" id="starten"><div><p class="eyebrow">ENTWICKLERDEMO</p><h2>Dein eigener Lauf.</h2>
     <p>Im entpackten Projekt mit Bash, Python ab 3.11 und Rust/Cargo (getestet mit 1.97). Beim ersten Lauf werden das öffentliche Releasearchiv und die Rust-Abhängigkeiten geladen. Die Ausgabe nennt das eigene Verzeichnis der Quittung.</p></div>
     <div class="terminal"><div><span class="prompt">$</span><code>bash demo.sh</code></div><p>Windows / PowerShell</p><code>python -B pilot/quantus_release_demo.py</code></div>
