@@ -1,0 +1,42 @@
+{
+  "package": "quantus-node-v1.0.5-aarch64-unknown-linux-gnu.tar.gz",
+  "upstream_url": "https://github.com/Quantus-Network/chain/releases/download/v1.0.5/quantus-node-v1.0.5-aarch64-unknown-linux-gnu.tar.gz",
+  "archive_bytes": 28152596,
+  "embedded_binary": {
+    "member": "quantus-node",
+    "bytes": 73816720,
+    "sha256": "4e7ec1192f5ec9767cd3c45b836dbf4a709d5e5c8b9fa11d29cc23b5b4063c96"
+  },
+  "signers": "public local demo fixtures",
+  "operation": "stage archive in isolated directory",
+  "checks": {
+    "changed_byte": {
+      "outcome": "rejected",
+      "reason": "package bytes differ or size invalid",
+      "completed": 0
+    },
+    "missing_slh": {
+      "outcome": "rejected",
+      "reason": "wrong key, manifest or signature length",
+      "completed": 0
+    },
+    "missing_ml": {
+      "outcome": "rejected",
+      "reason": "wrong key, manifest or signature length",
+      "completed": 0
+    }
+  },
+  "first": {
+    "request": "00000000000000000000000000000001",
+    "version": "1.0.5",
+    "sha256": "4d0d1473ec2e093b0aa6d6fc6e9018978770dc63720e06d520304e7a68e2ed24",
+    "state": "installed"
+  },
+  "retry": {
+    "request": "00000000000000000000000000000001",
+    "version": "1.0.5",
+    "sha256": "4d0d1473ec2e093b0aa6d6fc6e9018978770dc63720e06d520304e7a68e2ed24",
+    "state": "installed"
+  },
+  "completed": 1
+}

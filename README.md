@@ -1,5 +1,28 @@
 # HALVETH Zero-Layer
 
+## LUCINETA und das echte Quantus-Release ausprobieren
+
+[Interaktives Schichtenmodell öffnen](web/index.html) · [Quittung des lokalen Referenzlaufs](web/receipt.json)
+
+Die Webseite funktioniert direkt von der Festplatte. Sie zeigt fünf Schritte einer Paketfreigabe in vier umschaltbaren räumlichen Ansichten. Der Zeitregler folgt den Schritten des Ablaufs. Im Browser bewegt sich eine Zeichnung. Der folgende Bash-Befehl führt die Signatur- und Dateiprüfungen mit echten Bytes auf dem eigenen Rechner aus.
+
+Mit Bash, Python ab 3.11 und einer Rust-Toolchain (getestet mit 1.97) im entpackten Projekt:
+
+```bash
+bash demo.sh
+```
+
+In PowerShell: `python -B pilot/quantus_release_demo.py`. Der erste Lauf lädt das Linux-ARM64-Archiv v1.0.5 von Quantus und die im Cargo-Lockfile gebundenen Rust-Abhängigkeiten. Der Befehl erzeugt eine eigene lokale Station im temporären Verzeichnis und gibt den Pfad zur JSON-Quittung aus. Ein eigenes neues Ziel lässt sich mit `--station` festlegen. Mit vorhandenem Archiv und befülltem Cargo-Cache funktioniert der Offline-Lauf:
+
+```bash
+bash demo.sh --offline --archive /pfad/quantus-node-v1.0.5-aarch64-unknown-linux-gnu.tar.gz --station meine-neue-station
+python -B pilot/node_update.py status meine-neue-station
+```
+
+Der Adapter prüft den [vom Release veröffentlichten Archiv-SHA-256](https://github.com/Quantus-Network/chain/releases/expanded_assets/v1.0.5) vor der lokalen Signatur. Die Referenzquittung enthält fünf Versuche: ein nach der Freigabe verändertes Byte, jede einzeln fehlende Signatur, das Original und eine Wiederholung. Der gespeicherte Auftrag trägt bei der Wiederholung dieselbe Quittung. Die enthaltene Binärdatei wird nach der Ablage aus dem Archiv gelesen und gegen die lokal ermittelte Referenzprüfsumme geprüft. Gegenstand der Freigabe ist das komprimierte Archiv. Die Demo startet keinen Node-Dienst. Beide Signaturen entstehen mit öffentlichen Testschlüsseln, die jeder Teilnehmer reproduzieren kann.
+
+## Signaturkern
+
 Dieser lokale Rust-Versuch prüft eine mögliche Freigaberegel für einen Software-Build. Zwei hinterlegte öffentliche Schlüssel müssen denselben Auftrag bestätigen. ML-DSA-87 verwendet gitterbasierte Mathematik. SLH-DSA-SHA2-256s verwendet Hashbäume. Beide sind Signaturverfahren. Sie halten die Daten des Auftrags im Klartext.
 
 Der Auftrag bindet einen festen Protokollnamen samt Version und Verfahren, das Netz, die Regel, eine Auftragskennung und den SHA-256 des Artefakts. Netzwerk, Regel und erwartete Schlüssel kommen von der prüfenden Seite. Das feste Format ist ein experimentelles HALVETH-Format. Die Testschlüssel sind veröffentlichte Beispielwerte und ausschließlich für diesen Versuch gedacht.
