@@ -43,11 +43,41 @@ pub fn verify_approval(
     slh_key: &slh_dsa::VerifyingKey<Sha2_256s>,
     signatures: &[u8],
 ) -> Result<(), ml_dsa::Error> {
+    verify_pair(&approval.signing_bytes(), ml_key, slh_key, signatures)
+}
+
+/// Wire body: target[32], policy[32], request[16], three u32 BE versions, SHA-256[32].
+pub const UPDATE_BODY_BYTES: usize = 124;
+const UPDATE_DOMAIN: &[u8] = b"HALVETH/install/quantus-node/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0";
+
+pub fn update_message(
+    body: &[u8; UPDATE_BODY_BYTES],
+) -> [u8; UPDATE_DOMAIN.len() + UPDATE_BODY_BYTES] {
+    let mut message = [0; UPDATE_DOMAIN.len() + UPDATE_BODY_BYTES];
+    message[..UPDATE_DOMAIN.len()].copy_from_slice(UPDATE_DOMAIN);
+    message[UPDATE_DOMAIN.len()..].copy_from_slice(body);
+    message
+}
+
+pub fn verify_update(
+    body: &[u8; UPDATE_BODY_BYTES],
+    ml_key: &ml_dsa::VerifyingKey<MlDsa87>,
+    slh_key: &slh_dsa::VerifyingKey<Sha2_256s>,
+    signatures: &[u8],
+) -> Result<(), ml_dsa::Error> {
+    verify_pair(&update_message(body), ml_key, slh_key, signatures)
+}
+
+fn verify_pair(
+    message: &[u8],
+    ml_key: &ml_dsa::VerifyingKey<MlDsa87>,
+    slh_key: &slh_dsa::VerifyingKey<Sha2_256s>,
+    signatures: &[u8],
+) -> Result<(), ml_dsa::Error> {
     if signatures.len() != ML_SIGNATURE_BYTES + SLH_SIGNATURE_BYTES {
         return Err(ml_dsa::Error::new());
     }
     let (ml, slh) = signatures.split_at(ML_SIGNATURE_BYTES);
-    let message = approval.signing_bytes();
-    ml_key.verify(&message, &ml_dsa::Signature::try_from(ml)?)?;
-    slh_key.verify(&message, &slh_dsa::Signature::try_from(slh)?)
+    ml_key.verify(message, &ml_dsa::Signature::try_from(ml)?)?;
+    slh_key.verify(message, &slh_dsa::Signature::try_from(slh)?)
 }

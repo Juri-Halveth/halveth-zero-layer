@@ -29,3 +29,22 @@ Die Zeiten sind Einzelmessungen. Die Bibliothek verwendet `#![no_std]`. Der zus�
 Ein möglicher Pilot für Wallet- oder Release-Teams ist die Doppelfreigabe seltener Schlüsselwechsel oder Softwarefreigaben. Zur Abnahme müsste eine unabhängige Implementierung dasselbe Format dekodieren, beide Signaturen prüfen und Änderungen an Auftrag, Regel oder Schlüsseln ablehnen. Der vorliegende Test beinhaltet weder einen Hardware-Signer noch einen Blockchain-Adapter.
 
 [ML-DSA / FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) · [SLH-DSA / FIPS 205](https://csrc.nist.gov/pubs/fips/205/final) · [Verwandter Quantus-PR zu SLH-DSA](https://github.com/Quantus-Network/chain/pull/746)
+
+## Ein Testpaket installieren und den Zustand wiederfinden
+
+Der lokale Pilot verwendet eine eigene Nachricht für die Installation von Quantus-Node-Paketen. Sie bindet Zielumgebung, Regelkennung, Auftrags-ID, eine dreiteilige numerische Releaseversion und den SHA-256 der Paketbytes. Bei der Einrichtung werden Ziel, Regel und beide öffentlichen Schlüssel im getrennten Betreiberverzeichnis festgelegt. Bei jeder Annahme prüft der Installer beide Signaturen, die tatsächlichen Paketbytes und die steigende Version. Mit einer Freigabe für einen gewöhnlichen Software-Build lässt sich die Installationsnachricht nicht ersetzen.
+
+Mit Cargo und Python 3.11 oder neuer im Projektverzeichnis:
+
+```bash
+cargo build --locked --release --bin verify_update --example update_fixture
+python -B pilot/test_node_update.py
+python -B pilot/demo.py demo-station
+python -B pilot/node_update.py status demo-station
+```
+
+`demo-station` muss bei der ersten Einrichtung neu sein. Die Demo speichert echte, inerte Testbytes unter `packages/<sha256>`. Die aktive Version ergibt sich aus dem jüngsten abgeschlossenen Auftrag in `state.db`. Die Statusabfrage prüft die installierte Datei. Nach einem Prozessabbruch setzt `python -B pilot/node_update.py recover demo-station` einen offenen Auftrag mit den bei der Annahme gesicherten Bytes fort. Ein erneuter Aufruf für eine verbrauchte ID liefert die frühere Quittung. Bereits überholte Versionen werden dadurch nicht erneut aktiv.
+
+Für vorbereitete Laboraufträge stehen `init ROOT TARGET_HEX POLICY_HEX KEYS` und `apply ROOT MANIFEST SIGNATURES IMAGE` zur Verfügung. KEYS enthält 2.592 ML-Public-Key-Bytes und danach 64 SLH-Public-Key-Bytes. MANIFEST nutzt die feste Reihenfolge `>32s32s16sIII32s` (Big-Endian). SIGNATURES enthält zuerst ML-DSA-87, dann SLH-DSA-SHA2-256s. IMAGE ist eine einzelne Datei bis 64 MiB. Der Rust-Prüfer setzt zusätzlich die feste Installationsdomäne vor das Manifest. Für die Demo signieren veröffentlichte Testschlüssel auf einem Rechner.
+
+Die elf Integrationstests prüfen auch fremde Schlüssel, fehlende Signaturen, geänderte Bytes, andere Ziele und Regeln, Versionsrückschritte, ID-Konflikte, fünf parallele Aufrufe und vier gezielte Prozessabbrüche. Ein Dateisystemobjekt allein gilt erst dann als aktiv, wenn die Datenbank den Auftrag als abgeschlossen führt. Geschützt ist dieser Installationspfad innerhalb eines vom Betreiber kontrollierten Verzeichnisses. Die Erstinstallation setzt dieses neue Verzeichnis voraus. Ein privilegierter Schreiber kann Dateien, Schlüssel, Versionshistorie oder den Prüfer ersetzen. Stromausfall, physisch getrennte Freigabegeräte, Austausch einer laufenden ARM64-Node, Dienstneustart und Betriebsprüfung sind eigene Abnahmen.
