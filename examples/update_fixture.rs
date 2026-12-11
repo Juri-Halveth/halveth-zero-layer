@@ -5,12 +5,22 @@ use slh_dsa::Sha2_256s;
 use std::io::{self, Read, Write};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (alternate_ml, alternate_slh) = match std::env::args().nth(1).as_deref() {
+    let mut args = std::env::args().skip(1);
+    let (alternate_ml, alternate_slh) = match args.next().as_deref() {
         None => (false, false),
         Some("other-ml") => (true, false),
         Some("other-slh") => (false, true),
         Some(_) => return Err("unknown fixture".into()),
     };
+    if args.next().is_some() {
+        return Err("expected at most one fixture name".into());
+    }
+    let mut input = io::stdin().lock();
+    let mut body = [0; UPDATE_BODY_BYTES];
+    input.read_exact(&mut body)?;
+    if input.read(&mut [0])? != 0 {
+        return Err("trailing manifest bytes".into());
+    }
     let ml =
         ml_dsa::SigningKey::<MlDsa87>::from_seed(&[if alternate_ml { 21 } else { 1 }; 32].into());
     let slh = slh_dsa::SigningKey::<Sha2_256s>::slh_keygen_internal(
@@ -18,8 +28,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &[3; 32],
         &[4; 32],
     );
-    let mut body = [0; UPDATE_BODY_BYTES];
-    io::stdin().read_exact(&mut body)?;
     let message = update_message(&body);
     let first: ml_dsa::Signature<MlDsa87> = ml.sign(&message);
     let second: slh_dsa::Signature<Sha2_256s> = slh.sign(&message);

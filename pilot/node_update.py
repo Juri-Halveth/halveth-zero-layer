@@ -13,7 +13,16 @@ from contextlib import closing, contextmanager
 
 
 BODY = struct.Struct(">32s32s16sIII32s")
-KEY_BYTES = 2592 + 64
+ML_KEY_BYTES = 2592
+KEY_BYTES = ML_KEY_BYTES + 64
+# SHA-256 of each public key from update_fixture, including both alternate fixtures.
+# This guards against accidental reuse of these examples, not other public test keys.
+FIXTURE_KEY_HASHES = {
+    "ce2acc0495fd8ba20b7cafb87baba23e0c4285988a7c11a0b32defd26d7d35b1",
+    "586e0951f84db8e88e5a0ca1b28a4491d005d1a8f4b2e2c537600834b9841458",
+    "9a63a7eab7509906505d7bf5130c2ff90fd31cae010f0740529cedb37c2882ea",
+    "42a556da522d4e3b0cb5a301e9e517fad525ac50b261752123857556bcf28633",
+}
 SIGNATURE_BYTES = 4627 + 29792
 IMAGE_LIMIT = 64 * 1024 * 1024  # Local fixture profile
 PROJECT = Path(__file__).resolve().parents[1]
@@ -25,6 +34,8 @@ class Rejected(ValueError):
 
 
 def bounded(path, limit):
+    if path.is_symlink() or not path.is_file():
+        raise OSError(f"{path.name} must be a regular file, not a link")
     with path.open("rb") as f:
         data = f.read(limit + 1)
     if len(data) > limit:
@@ -40,9 +51,14 @@ def check_proof(keys, body, proof):
         raise Rejected("dual signature check failed")
 
 
-def init(root, target, policy, keys):
+def init(root, target, policy, keys, *, allow_test_keys=False):
     if len(target) != 32 or len(policy) != 32 or len(keys) != KEY_BYTES:
         raise Rejected("invalid policy parameters")
+    if not allow_test_keys and any(
+        hashlib.sha256(key).hexdigest() in FIXTURE_KEY_HASHES
+        for key in (keys[:ML_KEY_BYTES], keys[ML_KEY_BYTES:])
+    ):
+        raise Rejected("public fixture key: use --allow-test-keys only in an isolated demo")
     root.mkdir(mode=0o700)  # Deliberately refuses existing directories.
     (root / "packages").mkdir()
     with closing(sqlite3.connect(root / "state.db")) as db, db:
@@ -111,9 +127,8 @@ def publish(root, digest, image):
     # A package file alone is inactive. Readers resolve the version through SQLite.
     folder = root / "packages"
     path = folder / digest.hex()
-    if path.exists():
-        if bounded(path, IMAGE_LIMIT) != image:
-            raise Rejected("existing package differs from approved bytes")
+    if path.exists() or path.is_symlink():
+        # finish compares both existing and newly published files before activation.
         return
     tmp = None
     try:
@@ -143,6 +158,9 @@ def finish(root, db, request):
             validate(db, row["body"], row["proof"], row["image"])
             digest = BODY.unpack(row["body"])[-1]
             publish(root, digest, row["image"])
+            # Keep the recoverable DB copy until the file itself has been read back.
+            if bounded(root / "packages" / digest.hex(), IMAGE_LIMIT) != row["image"]:
+                raise Rejected("stored package differs from approved bytes")
             db.execute("UPDATE jobs SET state='installed',image=NULL WHERE id=?", (request,))
         else:
             verify_installed(root, row)
@@ -187,12 +205,15 @@ def main():
             command.add_argument("target_hex")
             command.add_argument("policy_hex")
             command.add_argument("keys", type=Path)
+            command.add_argument("--allow-test-keys", action="store_true",
+                                 help="allow published fixture keys for an isolated demo")
         if action == "apply":
             for name in ("manifest", "signatures", "image"):
                 command.add_argument(name, type=Path)
     a = parser.parse_args()
     if a.action == "init":
-        init(a.root, bytes.fromhex(a.target_hex), bytes.fromhex(a.policy_hex), bounded(a.keys, KEY_BYTES))
+        init(a.root, bytes.fromhex(a.target_hex), bytes.fromhex(a.policy_hex),
+             bounded(a.keys, KEY_BYTES), allow_test_keys=a.allow_test_keys)
         result = status(a.root)
     elif a.action == "apply":
         result = apply(a.root, bounded(a.manifest, BODY.size), bounded(a.signatures, SIGNATURE_BYTES),

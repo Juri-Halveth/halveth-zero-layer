@@ -60,7 +60,7 @@ def must_reject(station, body, proof, image):
 
 def run(station, image):
     keys, (body, proof, _) = signed(image, TARGET, POLICY, version=(1, 0, 5))
-    u.init(station, TARGET, POLICY, keys)
+    u.init(station, TARGET, POLICY, keys, allow_test_keys=True)
     changed = bytes([image[0] ^ 1]) + image[1:]
     checks = {
         "changed_byte": must_reject(station, body, proof, changed),

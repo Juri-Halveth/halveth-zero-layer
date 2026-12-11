@@ -1,7 +1,30 @@
-use halveth_zero_layer::{BuildApproval, ML_SIGNATURE_BYTES, SLH_SIGNATURE_BYTES, verify_approval};
+use halveth_zero_layer::{
+    BuildApproval, ML_SIGNATURE_BYTES, SLH_SIGNATURE_BYTES, update_message, verify_approval,
+};
 use ml_dsa::{Keypair, MlDsa87, Signer};
 use slh_dsa::Sha2_256s;
 use std::time::Instant;
+
+#[test]
+fn v1_messages_match_the_wire_format() {
+    let job = BuildApproval {
+        network: [1; 32],
+        policy: [2; 32],
+        request: [3; 16],
+        artifact_sha256: [4; 32],
+    };
+    let mut build = b"HALVETH/approve-build/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0".to_vec();
+    build.extend([1; 32]);
+    build.extend([2; 32]);
+    build.extend([3; 16]);
+    build.extend([4; 32]);
+    assert_eq!(job.signing_bytes().as_slice(), build);
+
+    let body = std::array::from_fn(|i| i as u8);
+    let mut update = b"HALVETH/install/quantus-node/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0".to_vec();
+    update.extend(0u8..124);
+    assert_eq!(update_message(&body).as_slice(), update);
+}
 
 #[test]
 fn two_signatures_for_one_build() {

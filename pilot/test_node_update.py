@@ -7,9 +7,10 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from unittest.mock import patch
 
 import node_update as u
-from demo import IMAGE, POLICY, TARGET, signed
+from demo import FIXTURE, IMAGE, POLICY, TARGET, signed
 
 HERE = Path(__file__).resolve()
 
@@ -41,7 +42,7 @@ class UpdateTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name) / "station"
-        u.init(self.root, TARGET, POLICY, self.keys)
+        u.init(self.root, TARGET, POLICY, self.keys, allow_test_keys=True)
         self.paths = [self.root.parent / name for name in ("manifest", "signatures", "image")]
         for path, data in zip(self.paths, self.job):
             path.write_bytes(data)
@@ -59,6 +60,53 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(first, self.cli("apply", self.root, *self.paths))
         self.assertEqual(before, path.stat().st_mtime_ns)
         self.assertEqual(self.cli("status", self.root), dict(active=first, pending=None, completed=1))
+
+    def test_init_requires_explicit_consent_for_either_fixture_key(self):
+        test_root = self.root.parent / "other"
+        for keys in (self.keys, signed(signer="other-ml")[0], signed(signer="other-slh")[0]):
+            for mixed in (keys[:2592] + bytes(64), bytes(2592) + keys[2592:]):
+                with self.assertRaisesRegex(u.Rejected, "public fixture key"):
+                    u.init(test_root, TARGET, POLICY, mixed)
+                self.assertFalse(test_root.exists())
+        key_file = self.root.parent / "keys"
+        key_file.write_bytes(self.keys)
+        self.assertEqual(self.cli("init", test_root, TARGET.hex(), POLICY.hex(), key_file,
+                                  "--allow-test-keys"), dict(active=None, pending=None, completed=0))
+        self.assertEqual(self.cli("apply", test_root, *self.paths)["state"], "installed")
+
+    def test_fixed_width_inputs(self):
+        body, proof, image = self.job
+        frame = self.keys + body + proof
+        for program, data in ((FIXTURE, body), (u.VERIFY, frame)):
+            for invalid in (b"", data[:-1], data + b"\0"):
+                with self.subTest(program=program.name, length=len(invalid)):
+                    p = subprocess.run([program], input=invalid, capture_output=True, timeout=30)
+                    self.assertNotEqual(p.returncode, 0)
+                    self.assertEqual(p.stdout, b"")
+        for field in ("target", "policy"):
+            for length in (31, 33):
+                with self.subTest(field=field, length=length), self.assertRaises(ValueError):
+                    signed(**{field: b"T" * length})
+        for case in ((body[:-1], proof, image), (body + b"\0", proof, image),
+                     (body, proof[:-1], image), (body, proof + b"\0", image)):
+            with self.assertRaises(u.Rejected):
+                u.apply(self.root, *case)
+        self.assertEqual(u.status(self.root), dict(active=None, pending=None, completed=0))
+
+    def test_update_binds_every_field_and_both_signatures(self):
+        body, proof, image = self.job
+        u.check_proof(self.keys, body, proof)
+        for offset in (0, 32, 64, 80, 84, 88, 92):  # target, policy, ID, version, digest
+            changed = bytearray(body)
+            changed[offset] ^= 1
+            with self.subTest(field=offset), self.assertRaisesRegex(u.Rejected, "dual signature"):
+                u.check_proof(self.keys, bytes(changed), proof)
+        for offset in (0, 4627):
+            changed = bytearray(proof)
+            changed[offset] ^= 1
+            with self.subTest(signature=offset), self.assertRaisesRegex(u.Rejected, "dual signature"):
+                u.apply(self.root, body, bytes(changed), image)
+        self.assertEqual(u.status(self.root), dict(active=None, pending=None, completed=0))
 
     def test_rejects_bad_signer_or_single_signature(self):
         body, sig, image = self.job
@@ -95,6 +143,59 @@ class UpdateTest(unittest.TestCase):
             results = list(pool.map(lambda _: self.cli("apply", self.root, *self.paths), range(5)))
         self.assertTrue(all(result == results[0] for result in results))
         self.assertEqual(u.status(self.root)["completed"], 1)
+
+    def test_concurrent_distinct_requests_for_one_version(self):
+        other = signed(request=2, image=b"alternative")[1]
+
+        def submit(job):
+            try:
+                return u.apply(self.root, *job)
+            except u.Rejected:
+                return None
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(submit, [self.job, other]))
+        winner, = [r for r in results if r is not None]
+        self.assertEqual(u.status(self.root), dict(active=winner, pending=None, completed=1))
+        self.assertEqual([p.name for p in (self.root / "packages").iterdir()], [winner["sha256"]])
+
+    def test_package_size_and_path_contract(self):
+        body, proof, image = self.job
+        self.assertEqual(u.IMAGE_LIMIT, 64 * 1024 * 1024)
+        with patch.object(u, "IMAGE_LIMIT", len(image)):
+            for data in (b"", image + b"\0"):
+                with self.assertRaises(u.Rejected):
+                    u.apply(self.root, body, proof, data)
+            with self.assertRaises(OSError):
+                u.bounded(self.root, u.IMAGE_LIMIT)
+            receipt = u.apply(self.root, *self.job)
+            self.assertEqual(u.status(self.root)["active"], receipt)
+
+    def test_missing_write_keeps_previous_version_and_can_resume(self):
+        first = u.apply(self.root, *self.job)
+        next_job = signed(request=2, image=b"new bytes", version=(1, 0, 1))[1]
+        # A storage stub reports success but leaves no file.
+        with patch.object(u, "publish", return_value=None), self.assertRaises(OSError):
+            u.apply(self.root, *next_job)
+        before = u.status(self.root)
+        self.assertEqual(before["active"], first)
+        self.assertEqual(before["pending"]["state"], "installing")
+        self.assertEqual(before["completed"], 1)
+        # Existing, different bytes must not be overwritten or marked installed.
+        path = self.root / "packages" / before["pending"]["sha256"]
+        path.write_bytes(b"partial")
+        with self.assertRaisesRegex(u.Rejected, "stored package differs"):
+            u.recover(self.root)
+        self.assertEqual(u.status(self.root), before)
+        self.assertEqual(path.read_bytes(), b"partial")
+        path.unlink()  # Remove only the test file inside this temporary station.
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(u.recover, [self.root] * 3))
+        after = u.status(self.root)
+        self.assertEqual(after["active"]["version"], "1.0.1")
+        self.assertEqual(after["completed"], 2)
+        self.assertIsNone(after["pending"])
+        self.assertEqual((self.root / "packages" / after["active"]["sha256"]).read_bytes(), next_job[2])
 
     def test_modified_installed_bytes_are_reported(self):
         row = u.apply(self.root, *self.job)
