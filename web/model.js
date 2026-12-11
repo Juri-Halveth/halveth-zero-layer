@@ -1,5 +1,7 @@
-/* The four declared projections follow the HALVETH Perspektivkorridor 0.1.0.
-   Coordinates describe an explanatory drawing of the local release workflow. */
+/* SPDX-License-Identifier: Apache-2.0
+   Projection formulas adapted from HALVETH Perspektivkorridor 0.1.0.
+   Copyright 2026 Juri Janovski. See NOTICE.
+   Modified to draw the five stages of a local release approval. */
 "use strict";
 (() => {
   const layers = ["Paket", "Sollwert", "Signaturen", "Ablage", "Quittung"];
