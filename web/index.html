@@ -9,11 +9,11 @@
   <script defer src="model.js"></script><script defer src="app.js"></script>
 </head>
 <body>
-<header class="mast"><a href="#start" class="brand"><svg aria-hidden="true" viewBox="0 0 34 32"><path d="M2 19 17 10 32 19 17 28ZM2 12 17 3 32 12 17 21Z" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>LUCINETA</a><nav aria-label="Hauptnavigation"><a href="#labor">Modell</a><a href="#bitcoin">Bitcoin</a><a href="#starten">Bash-Demo</a></nav></header>
+<header class="mast"><a href="#start" class="brand"><svg aria-hidden="true" viewBox="0 0 34 32"><path d="M2 19 17 10 32 19 17 28ZM2 12 17 3 32 12 17 21Z" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>LUCINETA</a><nav aria-label="Hauptnavigation"><a href="#labor">Modell</a><a href="#quantus">Quantus</a><a href="#starten">Demo</a></nav></header>
 <main id="start">
   <section class="hero">
     <div class="intro"><p class="eyebrow"><span class="rule"></span> HALVETH / ZERO-LAYER</p>
-      <h1>Was trägt ein<br>Node-Update<span>?</span></h1>
+      <h1>Was trägt ein <br>Node-Update<span>?</span></h1>
       <p class="lead">Ein Release-Team will genau ein Paket für seine Node freigeben. Zwei Signaturen binden die Entscheidung an dieselben Bytes. LUCINETA macht jeden Schritt sichtbar.</p>
       <div class="actions"><a class="primary" href="#labor">Modell bedienen</a><a class="under" href="receipt.json">Messbeleg öffnen</a></div>
     </div>
@@ -23,7 +23,7 @@
       <figcaption id="figure-caption"><span>QUANTUS / ARM64</span><span>v1.0.5</span></figcaption>
     </figure>
   </section>
-  <section class="lab" id="labor"><div class="section-intro"><p class="eyebrow">INTERAKTIVES MODELL</p><h2>Ein Byte macht<br>den Unterschied.</h2><p>Die schwebenden Platten sind eine Metapher für Abhängigkeiten. Jede Platte trägt eine andere Entscheidung. Höhe, Breite und Tiefe bilden die Zeichnung. Die vierte Koordinate ist der Ablauf vom Eingang bis zur Quittung.</p></div>
+  <section class="lab" id="labor"><div class="section-intro"><p class="eyebrow">INTERAKTIVES MODELL</p><h2>Ein Byte macht <br>den Unterschied.</h2><p>Die fünf Platten zeigen den Weg vom Archiv bis zur Quittung. Wähle einen Versuch und bewege den Regler. Der Browser zeigt ein Modell. Die Signaturen prüfst du mit der <a href="#starten">lokalen Demo</a>.</p></div>
     <figure class="local-scene"><svg id="labScene" viewBox="0 0 620 400" role="img" aria-label="Aktueller Zustand des Schichtenmodells"></svg><figcaption id="model-caption">Schrägansicht · Ablaufmodell</figcaption></figure>
     <div class="controls">
       <div class="two"><label>Versuch<select id="scenario"><option value="good">Originalpaket</option><option value="tamper">Ein Byte geändert</option><option value="noSlh">SLH-DSA fehlt</option><option value="noMl">ML-DSA fehlt</option><option value="retry">Auftrag wiederholt</option></select></label>
@@ -41,7 +41,7 @@
     <tr><td>Nur ML-DSA-87</td><td>Abgewiesen</td></tr>
     <tr><td>Nur SLH-DSA-SHA2-256s</td><td>Abgewiesen</td></tr>
     <tr><td>Identischer Auftrag erneut</td><td>Gleiche Quittung</td></tr></tbody></table>
-    <p class="fine">Im Versuch blieb genau ein abgeschlossener Auftrag. Die Node-Binärdatei wurde als Dateninhalt gelesen. Der Lauf fand auf einer lokalen Teststation statt.</p></div>
+    <p class="fine">Genau ein Auftrag wurde abgeschlossen. Bei fehlender Signatur stimmt bereits die Länge nicht. Die Station speichert das Archiv. Die Node-Datei wird nur zum Hashen gelesen.</p></div>
   </section>
   <section class="bitcoin" id="bitcoin"><div><p class="eyebrow">DIE METAPHER AM BEISPIEL BITCOIN</p><h2>Worauf steht<br>eine Full Node?</h2></div>
     <div class="cross-section"><article><h3>Das Netz</h3><p>Eine Bitcoin Full Node prüft die Transaktionen und Blöcke, die sie erhält, mit ihren lokal ausgeführten Konsensregeln. Andere unabhängige Nodes prüfen selbst.</p></article>
@@ -49,15 +49,15 @@
     <article><h3>Der eigene Betrieb</h3><p>Hier setzt Zero-Layer an. Für welches Ziel und welche Version hat unser Team genau diese Datei freigegeben? Das Beispiel misst den Stopp einer lokalen Ablage. Über einen Ausfall von Bitcoin oder dessen Geschwindigkeit sagt dieser Versuch nichts aus.</p></article>
     <p class="sources"><a href="https://bitcoincore.org/en/download/">Bitcoin Core · Releaseprüfung</a> <a href="https://bitcoin.org/en/full-node">Bitcoin · Full Nodes</a></p></div>
   </section>
-  <section class="evidence" id="werft"><div><p class="eyebrow">LUCINETA / NÄCHSTER PROTOTYP</p><h2>Eine Werft für<br>Wormhole-Beweise.</h2><p>Eine Wallet kann einen Zahlungsbeweis selbst erzeugen. Ein eigener LUCINETA-Dienst könnte die fertigen Pakete mehrerer Wallets bündeln und den Nutzern zeigen, welche Teile die Chain abgewickelt hat.</p></div>
-    <div><h3>Wofür ein Betreiber bezahlt würde</h3><p>Das Quantus-Whitepaper beschreibt öffentliche Bündel mit bis zu 53 privaten Paketen. Für erfolgreich abgewickelte Anteile sieht das Protokoll eine mögliche Aggregatorvergütung vor. Der Betreiber stellt dafür Rechenzeit und einen verlässlichen Einreichungsdienst bereit.</p>
-    <h3>Woran wir den Prototyp messen</h3><p>Zwei eigene Testwallets liefern je ein Paket. In einem lokalen Entwicklungsnetz vergleicht der Betreiber die Empfängergutschriften und seine Gebühr vor und nach der Abwicklung. Zero-Layer soll dabei die Version des eingesetzten Workers absichern. Bisher gemessen ist die Release-Freigabe.</p>
-    <p class="sources"><a href="https://www.quantus.com/whitepaper/v0.4.1/">Quantus · Aggregator Flow</a> <a href="https://docs.quantus.com/deep-dives/wormhole/">Wormhole · Gebührenregel</a></p></div>
+  <section class="evidence" id="quantus"><div><p class="eyebrow">QUANTUS / PR #746</p><h2>Wer prüft was?</h2><p>Die lokale Station benötigt beide Signaturen über dasselbe Manifest. Die beiden Testschlüssel sind öffentlich und stammen aus demselben Beispielprogramm.</p></div>
+    <div><h3>Ein Verfahren pro Transaktionssignatur</h3><p>Der am 12. Dezember 2026 gelesene Entwurf kennt ML-DSA-87, ML-DSA-65 und SLH-DSA-SHA2-256s. Pro Signatur wird eine Variante geprüft. Die lokale Paketquittung hat dort keine Funktion.</p>
+    <h3>Was bedeutet „installiert“?</h3><p>Die Station hat die Paketbytes zurückgelesen und die Version in ihrer Datenbank aktiviert. Ob ein laufender Dienst diese Version verwendet, bleibt offen.</p>
+    <p class="sources"><a href="../QUANTUS.md">Quellen und Größenlimits</a> <a href="https://github.com/Quantus-Network/chain/pull/746">Quantus · Pull Request</a></p></div>
   </section>
   <section class="run" id="starten"><div><p class="eyebrow">ENTWICKLERDEMO</p><h2>Dein eigener Lauf.</h2>
     <p>Im entpackten Projekt mit Bash, Python ab 3.11 und Rust/Cargo (getestet mit 1.97). Beim ersten Lauf werden das öffentliche Releasearchiv und die Rust-Abhängigkeiten geladen. Die Ausgabe nennt das eigene Verzeichnis der Quittung.</p></div>
     <div class="terminal"><div><span class="prompt">$</span><code>bash demo.sh</code></div><p>Windows / PowerShell</p><code>python -B pilot/quantus_release_demo.py</code></div>
-    <div class="pilot"><h3>Für Release-Teams</h3><p>Der nächste Pilot braucht ein zweites Projekt mit einem echten Release und zwei getrennt verwalteten Schlüsseln. Die Abnahme ist konkret: Ein Entwickler kann die vier Gegenproben selbst wiederholen und am Ende einen einzigen abgeschlossenen Auftrag nachweisen.</p><a class="under" href="../README.md">Technische Anleitung</a></div>
+    <div class="pilot"><h3>So liest du die Quittung</h3><p>Vergleiche die Einträge <code>first</code> und <code>retry</code>. Beide enthalten dieselbe ID, Version und Prüfsumme. Der Zähler <code>completed</code> bleibt bei 1. Alle drei abgelehnten Versuche stehen unter <code>checks</code>.</p><a class="under" href="../README.md">Technische Anleitung</a></div>
     <p class="sources"><a href="https://github.com/Quantus-Network/chain/releases/expanded_assets/v1.0.5">Quantus · Originalpaket und veröffentlichter SHA-256</a></p>
   </section>
 </main><footer><span>LUCINETA / HALVETH</span><span>Zero-Layer · Release Engineering</span></footer>

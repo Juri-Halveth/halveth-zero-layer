@@ -1,0 +1,32 @@
+name: Zero-Layer
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Prepare Rust and locked dependencies
+        run: |
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup default 1.97.0
+          cargo fetch --locked
+      - name: Verify approvals and exercise the local installer
+        run: |
+          cargo test --release --locked --offline --test build_approval -- --nocapture
+          cargo build --locked --offline --release --bin verify_update --example update_fixture
+          python -B pilot/test_node_update.py
+          python -B pilot/demo.py "$RUNNER_TEMP/station"
+          python -B pilot/node_update.py status "$RUNNER_TEMP/station"
