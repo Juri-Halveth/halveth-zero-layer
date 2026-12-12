@@ -1,5 +1,15 @@
 # HALVETH Zero-Layer · v2 Integrationskandidat im Labor
 
+**[Reproduce the Quantus DevNet demo in English](research/devnet/README.md)**
+· [Messwerte und Skalierungsgrenze](research/devnet/COST.md)
+· [Prüfstand für den Release](research/RELEASE-v2.md)
+
+Die Release-Vorbereitung basiert auf `45fd1710c62d287b084dc8d357644594c63e6cc8`.
+Sie ergänzt Tests, Messungen und Anleitungen. Das Demo-Netz hat einen einzelnen
+lokalen Knoten. HALVETH signiert die Mindestversion. Quantus protokolliert
+eine Referenz auf das Zertifikat. Beide Stationsmodelle lesen dasselbe lokale
+Zertifikatsverzeichnis. Die Bereitstellung auf getrennten Geräten bleibt offen.
+
 Dieser Branch integriert die ZL-001 bis ZL-007 Korrekturen, den doppelt
 signierten ZL-005-Widerruf, eine Seitenmigration der Ablage 2 → 3 → 4 und den
 ZL-004-Mindestversionsadapter für eine isolierte Quantus DevNet. Die einzige
@@ -37,6 +47,26 @@ verifizierte DevNet-Sicht. Ohne erreichbare und fortschreitende gepinnte
 Chain-Sicht wird keine neue Freigabe erteilt. Die vollständig ausgeführte
 DevNet-Sequenz und ihre Eingaben stehen im
 [Integrationsskript](research/zl004_devchain_integration.py).
+
+## Vollständige lokale Tests und CI
+
+Die [CI](.github/workflows/check.yml) nutzt die [gemeinsame Testsuite](research/run_full_suite.py)
+unter Linux, Windows und Linux ARM64. Ein eigener Linux-x64-Job führt die
+[isolierte DevNet-Demo](research/devnet/README.md) aus.
+Für die lokalen Tests im vollständigen Git-Checkout genügen nach Einrichtung
+von Rust und Python die folgenden Befehle mit einem freien Zielpfad.
+
+```sh
+cargo fetch --locked
+python -B research/ci.py ../zero-layer-test
+```
+
+Für das Entwickler-ZIP zusätzlich `--fixtures ../migration-fixtures` an den
+Python-Aufruf anhängen. Der Test liest drei festgelegte historische Dateien
+für die Altablagen bytegenau ein und prüft ihre SHA-256-Werte vor Gebrauch.
+Das Ergebnis steht in `../zero-layer-test/suite/receipt.json`. Im selben
+Verzeichnis liegt pro Prüfkommando ein Log. Die abschließende lokale Demo
+und die Statusabfrage erscheinen im Terminal.
 
 ## In einer neuen Station ausprobieren
 
@@ -76,12 +106,14 @@ Der [Adapter](pilot/quantus_release_demo.py) prüft Größe und veröffentlichte
 
 ## Welche Bytes zählen
 
-Der [Rust-Kern](src/lib.rs) verwendet zwei getrennte v2-Nachrichten. Jede beginnt mit den angegebenen ASCII-Bytes samt abschließendem Nullbyte. Darauf folgen ausschließlich feste Felder in der angegebenen Reihenfolge.
+Der [Rust-Kern](src/lib.rs) trennt vier v2-Nachrichten. Jede beginnt mit den angegebenen ASCII-Bytes samt abschließendem Nullbyte. Darauf folgen ausschließlich feste Felder in der angegebenen Reihenfolge.
 
 | Zweck | Präfix einschließlich `\0` | Felder in Byte |
 |---|---|---|
 | Build | `HALVETH/approve-build/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0` | Netz 32, Policy 32, ID 16, SHA-512 64, SHA3-512 64 |
 | Installation | `HALVETH/install/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0` | Ziel 32, Policy 32, ID 16, Version 3 × u32 Big-Endian, SHA-512 64, SHA3-512 64 |
+| Widerruf | `HALVETH/revoke/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0` | Exakt dieselben 220 Bytes wie bei der betreffenden Installation |
+| Mindestversion | `HALVETH/min-version/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0` | Kennung 8, Genesis 32, Gruppe 32, Ziel 32, Policy 32, Sequenz 8, Version 12, SHA-512 des Vorgängerzertifikats 64 |
 
 Die Build-Nachricht misst 278 Byte, die Installationsnachricht 297 Byte einschließlich des 220-Byte-Manifests (`>32s32s16sIII64s64s`). Der [Prüfer](src/bin/verify_update.rs) erwartet auf stdin exakt 37.295 Byte. Zuerst kommen die beiden öffentlichen Schlüssel (2.592 und 64 Byte), dann das Manifest und die beiden Signaturen (4.627 und 29.792 Byte). ML steht jeweils vor SLH. Fehler in einem Verfahren beenden die Freigabe. Die 34.419 Signaturbytes sagen nichts über eine Addition von Sicherheitsbits aus.
 
