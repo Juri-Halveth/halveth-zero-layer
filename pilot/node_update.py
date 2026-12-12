@@ -15,7 +15,8 @@ import tempfile
 from contextlib import closing, contextmanager
 
 
-BODY = struct.Struct(">32s32s16sIII32s")
+BODY = struct.Struct(">32s32s16sIII64s64s")
+DATABASE = "state-v2.db"
 ML_KEY_BYTES = 2592
 KEY_BYTES = ML_KEY_BYTES + 64
 # SHA-256 of each public key from update_fixture, including both alternate fixtures.
@@ -93,6 +94,8 @@ def _check_policy(target, policy, keys):
 
 
 def _policy(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] != 2:
+        raise Rejected("v2 station profile required")
     try:
         rows = db.execute("SELECT target, policy_id, keys FROM policy LIMIT 2").fetchall()
     except sqlite3.OperationalError as error:
@@ -137,7 +140,8 @@ def init(root, target, policy, keys, *, allow_test_keys=False):
     stage = Path(tempfile.mkdtemp(prefix=".halveth-init-", dir=root.parent))
     try:
         (stage / "packages").mkdir(mode=0o700)
-        with closing(sqlite3.connect(stage / "state.db", isolation_level=None)) as db, locked(db):
+        with closing(sqlite3.connect(stage / DATABASE, isolation_level=None)) as db, locked(db):
+            db.execute("PRAGMA user_version=2")
             db.execute("CREATE TABLE policy(target BLOB NOT NULL, policy_id BLOB NOT NULL, keys BLOB NOT NULL)")
             db.execute("""CREATE TABLE jobs(id BLOB PRIMARY KEY, version BLOB NOT NULL,
                 body BLOB NOT NULL, proof BLOB NOT NULL, image BLOB,
@@ -154,9 +158,11 @@ def init(root, target, policy, keys, *, allow_test_keys=False):
 
 
 def connect(root):
-    if not (root / "packages").is_dir() or not (root / "state.db").is_file():
+    if os.path.lexists(root / "state.db"):
+        raise Rejected("legacy station cannot be opened as v2")
+    if not (root / "packages").is_dir() or not (root / DATABASE).is_file():
         raise Rejected("station missing or incomplete")
-    db = sqlite3.connect((root / "state.db").absolute().as_uri() + "?mode=rw",
+    db = sqlite3.connect((root / DATABASE).absolute().as_uri() + "?mode=rw",
                          uri=True, isolation_level=None, timeout=30)
     try:
         db.row_factory = sqlite3.Row
@@ -175,20 +181,33 @@ def locked(db):
         yield
 
 
+def artifact_hashes(image):
+    """Both full digests over the same immutable bytes, in wire order."""
+    return hashlib.sha512(image).digest(), hashlib.sha3_512(image).digest()
+
+
+def package_id(digests):
+    # Short filesystem locator only. A path match never authorizes an image.
+    sha2, sha3 = digests
+    return (sha2[:16] + sha3[:16]).hex()
+
+
 def receipt(row):
-    _, _, request, major, minor, patch, digest = BODY.unpack(row["body"])
+    _, _, request, major, minor, patch, sha2, sha3 = BODY.unpack(row["body"])
     return dict(request=request.hex(), version=f"{major}.{minor}.{patch}",
-                sha256=digest.hex(), state=row["state"])
+                profile="v2", sha512=sha2.hex(), sha3_512=sha3.hex(),
+                package_id=package_id((sha2, sha3)), state=row["state"])
 
 
 def validate(db, body, proof, image):
     policy = _policy(db)
     if len(body) != BODY.size:
         raise Rejected("wrong manifest length")
-    target, rule, request, major, minor, patch, digest = BODY.unpack(body)
+    target, rule, request, major, minor, patch, sha2, sha3 = BODY.unpack(body)
     if target != policy["target"] or rule != policy["policy_id"]:
         raise Rejected("different target or policy")
-    if not image or len(image) > IMAGE_LIMIT or hashlib.sha256(image).digest() != digest:
+    if (not isinstance(image, bytes) or not image or len(image) > IMAGE_LIMIT
+            or artifact_hashes(image) != (sha2, sha3)):
         raise Rejected("package bytes differ or size invalid")
     check_proof(policy["keys"], body, proof)
     return request, struct.pack(">III", major, minor, patch)
@@ -225,12 +244,12 @@ def _discard_interrupted_write(tmp, image):
     tmp.unlink()
 
 
-def publish(root, digest, image):
+def publish(root, digests, image):
     # Called under finish's BEGIN IMMEDIATE. The one pending job owns this
     # reserved slot even across process loss. Never sweep old tmp* names.
     folder = root / "packages"
-    path = folder / digest.hex()
-    tmp = folder / f".halveth-{digest.hex()}.part"
+    path = folder / package_id(digests)
+    tmp = folder / f".halveth-{package_id(digests)}.part"
     _discard_interrupted_write(tmp, image)
     if os.path.lexists(path):
         # finish compares both existing and newly published files before activation.
@@ -261,10 +280,10 @@ def finish(root, db, request):
         row = db.execute("SELECT * FROM jobs WHERE id=?", (request,)).fetchone()
         if row["state"] != "installed":
             validate(db, row["body"], row["proof"], row["image"])
-            digest = BODY.unpack(row["body"])[-1]
-            publish(root, digest, row["image"])
+            digests = BODY.unpack(row["body"])[-2:]
+            publish(root, digests, row["image"])
             # Keep the recoverable DB copy until the file itself has been read back.
-            if bounded(root / "packages" / digest.hex(), IMAGE_LIMIT) != row["image"]:
+            if bounded(root / "packages" / package_id(digests), IMAGE_LIMIT) != row["image"]:
                 raise Rejected("stored package differs from approved bytes")
             # ZL-006: a previous rename may have succeeded before directory fsync
             # failed. Every pending attempt must sync the directory before commit,
@@ -277,8 +296,9 @@ def finish(root, db, request):
 
 
 def verify_installed(root, row):
-    digest = BODY.unpack(row["body"])[-1]
-    if hashlib.sha256(bounded(root / "packages" / digest.hex(), IMAGE_LIMIT)).digest() != digest:
+    digests = BODY.unpack(row["body"])[-2:]
+    image = bounded(root / "packages" / package_id(digests), IMAGE_LIMIT)
+    if artifact_hashes(image) != digests:
         raise Rejected("installed package digest differs")
 
 

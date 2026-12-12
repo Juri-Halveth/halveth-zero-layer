@@ -3,7 +3,7 @@
 use ml_dsa::{MlDsa87, Verifier};
 use slh_dsa::Sha2_256s;
 
-const DOMAIN: &[u8] = b"HALVETH/approve-build/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0";
+const DOMAIN: &[u8] = b"HALVETH/approve-build/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0";
 pub const ML_SIGNATURE_BYTES: usize = 4_627;
 pub const SLH_SIGNATURE_BYTES: usize = 29_792;
 
@@ -13,19 +13,21 @@ pub struct BuildApproval {
     pub network: [u8; 32],
     pub policy: [u8; 32],
     pub request: [u8; 16],
-    pub artifact_sha256: [u8; 32],
+    pub artifact_sha512: [u8; 64],
+    pub artifact_sha3_512: [u8; 64],
 }
 
 impl BuildApproval {
-    pub fn signing_bytes(&self) -> [u8; DOMAIN.len() + 112] {
-        let mut bytes = [0; DOMAIN.len() + 112];
+    pub fn signing_bytes(&self) -> [u8; DOMAIN.len() + 208] {
+        let mut bytes = [0; DOMAIN.len() + 208];
         let mut cursor = bytes.as_mut_slice();
         for field in [
             DOMAIN,
             &self.network,
             &self.policy,
             &self.request,
-            &self.artifact_sha256,
+            &self.artifact_sha512,
+            &self.artifact_sha3_512,
         ] {
             let (slot, rest) = cursor.split_at_mut(field.len());
             slot.copy_from_slice(field);
@@ -46,9 +48,10 @@ pub fn verify_approval(
     verify_pair(&approval.signing_bytes(), ml_key, slh_key, signatures)
 }
 
-/// Wire body: target[32], policy[32], request[16], three u32 BE versions, SHA-256[32].
-pub const UPDATE_BODY_BYTES: usize = 124;
-const UPDATE_DOMAIN: &[u8] = b"HALVETH/install/quantus-node/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0";
+/// Wire body: target[32], policy[32], request[16], three u32 BE versions, SHA-512[64], SHA3-512[64].
+pub const UPDATE_BODY_BYTES: usize = 220;
+const UPDATE_DOMAIN: &[u8] =
+    b"HALVETH/install/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0";
 
 pub fn update_message(
     body: &[u8; UPDATE_BODY_BYTES],

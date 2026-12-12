@@ -1,6 +1,5 @@
 """Reproduce the update with inert bytes and public test keys in a new directory."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -17,7 +16,7 @@ def signed(image=IMAGE, target=TARGET, policy=POLICY, request=1, version=(1, 0, 
     # struct.pack silently pads or truncates fixed-width byte strings.
     if len(target) != 32 or len(policy) != 32:
         raise ValueError("target and policy must be exactly 32 bytes each")
-    body = u.BODY.pack(target, policy, request.to_bytes(16, "big"), *version, hashlib.sha256(image).digest())
+    body = u.BODY.pack(target, policy, request.to_bytes(16, "big"), *version, *u.artifact_hashes(image))
     command = [FIXTURE] + ([signer] if signer else [])
     output = subprocess.run(command, input=body, capture_output=True, check=True).stdout
     return output[:u.KEY_BYTES], (body, output[u.KEY_BYTES:], image)

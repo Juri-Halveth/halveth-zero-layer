@@ -1,8 +1,10 @@
-# HALVETH Zero-Layer
+# HALVETH Zero-Layer · v2 im Labor
+
+Der [Vergleich mit der veröffentlichten v1](research/VERGLEICH.md) beschreibt die gemeinsame Artefaktbindung, den zusätzlichen Aufwand und die offenen Grenzen. Dieser Branch verwendet ein eigenes Nachrichtenformat und ausschließlich neue Laborstationen. Die öffentliche v1 bleibt separat.
 
 Ein Release-Team möchte genau **ein Paket für ein bestimmtes Ziel** freigeben. Dieser kleine Forschungsprototyp prüft zwei Signaturen über dieselbe Nachricht und legt nur die genehmigten Bytes in einer lokalen Station ab. Er funktioniert ohne Blockchain, Wallet oder laufende Node.
 
-**Die Regel** verlangt eine gültige ML-DSA-87-Signatur **und** eine gültige SLH-DSA-SHA2-256s-Signatur. Außerdem müssen Ziel, Policy, Auftrags-ID, Version und der SHA-256 der Paketbytes zu den Regeln der Station passen. `installed` bezeichnet eine geprüfte Datei und den abgeschlossenen SQLite-Eintrag. Der Pilot entpackt, startet und ersetzt keinen Dienst.
+**Die Regel** verlangt eine gültige ML-DSA-87-Signatur **und** eine gültige SLH-DSA-SHA2-256s-Signatur. Außerdem müssen Ziel, Policy, Auftrags-ID, Version und beide vollständigen Paketwerte SHA-512 und SHA3-512 zu den Regeln der Station passen. `installed` bezeichnet eine geprüfte Datei und den abgeschlossenen SQLite-Eintrag. Der Pilot entpackt, startet und ersetzt keinen Dienst.
 
 > **Laborbetrieb.** Die Beispiele erzeugen beide Signaturen mit öffentlichen, reproduzierbaren Testschlüsseln in einem Prozess. Jede Person kann dieselben Schlüssel erzeugen. Das Beispiel belegt weder zwei unabhängige Freigebende noch eine Herstellerfreigabe.
 
@@ -23,7 +25,9 @@ python -B pilot/node_update.py status ../demo-station
 
 Das Stationsverzeichnis darf noch nicht existieren. Die Demo schreibt 35 inerte Bytes. `first` und `retry` müssen gleich sein. `status` zeigt Version `1.0.0`, `"pending": null` und `"completed": 1`. Die Zeiten im Rust-Test sind Einzelwerte des jeweiligen Rechners. Durchsatz und Laufzeit auf einem Raspberry Pi sind offen.
 
-## Ein echtes Quantus-Archiv als Testdaten
+## Optionales Archivbeispiel
+
+Die Quittung und die Browserdarstellung unter `web/` sowie `QUANTUS.md` dokumentieren den ursprünglichen v1-Stand. Der angepasste Adapter nutzt die v2-Policy und den v2-Dateinamen. Das Archivbeispiel war kein Teil des v2-Versuchs.
 
 ```sh
 bash demo.sh
@@ -42,14 +46,14 @@ Der [Adapter](pilot/quantus_release_demo.py) prüft Größe und veröffentlichte
 
 ## Welche Bytes zählen
 
-Der [Rust-Kern](src/lib.rs) verwendet zwei getrennte v1-Nachrichten. Jede beginnt mit den angegebenen ASCII-Bytes samt abschließendem Nullbyte. Darauf folgen ausschließlich feste Felder in der angegebenen Reihenfolge.
+Der [Rust-Kern](src/lib.rs) verwendet zwei getrennte v2-Nachrichten. Jede beginnt mit den angegebenen ASCII-Bytes samt abschließendem Nullbyte. Darauf folgen ausschließlich feste Felder in der angegebenen Reihenfolge.
 
 | Zweck | Präfix einschließlich `\0` | Felder in Byte |
 |---|---|---|
-| Build | `HALVETH/approve-build/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0` | Netz 32, Policy 32, ID 16, SHA-256 32 |
-| Installation | `HALVETH/install/quantus-node/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0` | Ziel 32, Policy 32, ID 16, Version 3 × u32 Big-Endian, SHA-256 32 |
+| Build | `HALVETH/approve-build/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0` | Netz 32, Policy 32, ID 16, SHA-512 64, SHA3-512 64 |
+| Installation | `HALVETH/install/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0` | Ziel 32, Policy 32, ID 16, Version 3 × u32 Big-Endian, SHA-512 64, SHA3-512 64 |
 
-Die Build-Nachricht misst 165 Byte, die Installationsnachricht 184 Byte einschließlich des 124-Byte-Manifests (`>32s32s16sIII32s`). Der [Prüfer](src/bin/verify_update.rs) erwartet auf stdin exakt 37.199 Byte. Zuerst kommen die beiden öffentlichen Schlüssel (2.592 und 64 Byte), dann das Manifest und die beiden Signaturen (4.627 und 29.792 Byte). ML steht jeweils vor SLH. Fehler in einem Verfahren beenden die Freigabe. Die 34.419 Signaturbytes sagen nichts über eine Addition von Sicherheitsbits aus.
+Die Build-Nachricht misst 278 Byte, die Installationsnachricht 297 Byte einschließlich des 220-Byte-Manifests (`>32s32s16sIII64s64s`). Der [Prüfer](src/bin/verify_update.rs) erwartet auf stdin exakt 37.295 Byte. Zuerst kommen die beiden öffentlichen Schlüssel (2.592 und 64 Byte), dann das Manifest und die beiden Signaturen (4.627 und 29.792 Byte). ML steht jeweils vor SLH. Fehler in einem Verfahren beenden die Freigabe. Die 34.419 Signaturbytes sagen nichts über eine Addition von Sicherheitsbits aus.
 
 Die Bibliothek prüft die ihr übergebene Nachricht mit den übergebenen Schlüsseln. Der [Installer](pilot/node_update.py) setzt die Betreiberregeln durch. Für eigene vorbereitete Labordaten gibt es folgende Aufrufe.
 
@@ -60,10 +64,12 @@ python -B pilot/node_update.py recover ROOT
 python -B pilot/node_update.py status ROOT
 ```
 
-- `init` bindet Ziel und Policy (je 32 Byte in Hex) sowie die binäre Schlüsseldatei in `state.db`. `apply` nimmt keine Schlüssel an. Der Betreiber muss die Herkunft der Schlüssel vorab prüfen.
+- `init` bindet Ziel und Policy (je 32 Byte in Hex) sowie die binäre Schlüsseldatei in `state-v2.db` mit `user_version=2`. Der v2-Installer verweigert Verzeichnisse mit `state.db`. Eine automatische Migration ist ausgeschlossen. `apply` nimmt keine Schlüssel an. Der Betreiber muss die Herkunft der Schlüssel vorab prüfen.
 - [Test](tests/build_approval.rs) und [Beispiel](examples/update_fixture.rs) verwenden für ML 32-mal den Bytewert 1 und für SLH drei getrennte 32-Byte-Blöcke mit 2, 3 und 4. Varianten ersetzen 1 durch 21 oder 2 durch 22. Die vier bekannten öffentlichen Schlüssel erfordern bei `init` ausdrücklich `--allow-test-keys`. Beide Demos erlauben sie absichtlich. Das erkennt weder beliebige weitere Testschlüssel noch überprüft es bereits eingerichtete Stationen.
-- `IMAGE` muss eine reguläre Datei mit 1 Byte bis 64 MiB sein. Der Installer vergleicht den Hash der eingelesenen Bytes mit dem Manifest. Für neue IDs muss die numerische Version strikt steigen. Dieselbe ID mit anderem Manifest wird zurückgewiesen. Eine gültige Wiederholung liefert die frühere Quittung und reaktiviert keine überholte Version.
-- SQLite serialisiert die Schreibphasen und lässt höchstens einen offenen Auftrag zu. `recover` nutzt die bei der Annahme gespeicherten Bytes. Erst nach erneuter Prüfung und bytegleichem Zurücklesen aus `packages/<sha256>` wird `installed` eingetragen. Bei widersprüchlicher Ablage bleibt der Auftrag offen. `status` prüft die Datei der höchsten abgeschlossenen Version. Eine Wiederholung prüft die Datei des betreffenden Auftrags.
+- `IMAGE` muss eine reguläre Datei mit 1 Byte bis 64 MiB sein. Der Installer vergleicht beide vollständigen Hashwerte derselben eingelesenen Bytes mit dem Manifest. Für neue IDs muss die numerische Version strikt steigen. Dieselbe ID mit anderem Manifest wird zurückgewiesen. Eine gültige Wiederholung liefert die frühere Quittung und reaktiviert keine überholte Version.
+- SQLite serialisiert die Schreibphasen und lässt höchstens einen offenen Auftrag zu. `recover` nutzt die bei der Annahme gespeicherten Bytes. Erst nach erneuter Prüfung und bytegleichem Zurücklesen aus `packages/<package_id>` wird `installed` eingetragen. Bei widersprüchlicher Ablage bleibt der Auftrag offen. `status` prüft die Datei der höchsten abgeschlossenen Version. Eine Wiederholung prüft die Datei des betreffenden Auftrags.
+
+Der Dateiname `package_id` enthält die ersten 16 Byte jedes Hashwerts in Hex. Er dient nur zum Auffinden der Datei. Der Installer verwendet beide vollständigen 64-Byte-Werte für die Prüfung. Vor dem Abschluss vergleicht er außerdem die Datei byteweise mit der genehmigten Kopie. Eine andere Datei am selben Ort blockiert die Ablage. Das Feld `sha512` und das Feld `sha3_512` in der Quittung enthalten die vollständigen Hexwerte.
 
 ## Wiederanlauf und Geltungsbereich der Freigabe
 
@@ -71,7 +77,7 @@ Eine neue Station entsteht zunächst in einem privaten Nachbarverzeichnis. Schem
 
 Nach einem Abbruch bei `init` zuerst den Zielpfad prüfen. Ist er noch frei, kann `init` erneut laufen. Ein zurückgebliebenes Verzeichnis `.halveth-init-*` ist keine Station am Zielpfad. Seine Herkunft und eine mögliche laufende Initialisierung müssen vor einer manuellen Bereinigung geklärt sein. Eine beschädigte Altstation bleibt erhalten. Bei fehlender, mehrfacher oder strukturell ungültiger Policy stoppen `status`, `recover` und `apply`. Die Prüfung bindet Datentyp und Länge der drei Felder. Für die Vertrauenswürdigkeit ihres Inhalts bleibt der Betreiber verantwortlich.
 
-Für den offenen Auftrag ist unter der SQLite-Schreibsperre genau ein Arbeitsname reserviert, `packages/.halveth-<sha256>.part`. Beim erneuten Versuch entfernt der Installer dort nur eine reguläre Datei mit genau einem Dateilink, deren Inhalt ein Präfix des erneut geprüften Pakets ist. Andere Inhalte bleiben zur Prüfung liegen. Alte zufällig benannte Dateien lassen sich keinem Auftrag sicher zuordnen und werden nicht pauschal gelöscht.
+Für den offenen Auftrag ist unter der SQLite-Schreibsperre genau ein Arbeitsname reserviert, `packages/.halveth-<package_id>.part`. Beim erneuten Versuch entfernt der Installer dort nur eine reguläre Datei mit genau einem Dateilink, deren Inhalt ein Präfix des erneut geprüften Pakets ist. Andere Inhalte bleiben zur Prüfung liegen. Alte zufällig benannte Dateien lassen sich keinem Auftrag sicher zuordnen und werden nicht pauschal gelöscht.
 
 **Dauerhaftigkeit beim Wiederanlauf (ZL-006).** Auf POSIX wird das Paketverzeichnis nach dem bytegleichen Zurücklesen und vor dem SQLite-Abschluss synchronisiert, auch wenn der Dateiersatz bereits bei einem früheren Versuch gelungen ist. Scheitert das Öffnen oder `fsync` des Verzeichnisses, bleibt der Auftrag offen; die vorherige aktive Version und die geprüfte Paketkopie in der Datenbank bleiben erhalten. `recover` holt die Synchronisierung nach, ohne vorhandene korrekte Paketbytes erneut zu schreiben. Bereits abgeschlossene Aufträge werden weiterhin nur geprüft. Diese Korrektur nutzt die bestehende Annahme eines zuvor synchronisierten Paketdateiinhalts und kontrollierter Pfade. Sie ergänzt keine Verzeichnis-Synchronisierung unter Windows und ist kein Nachweis für physische Stromausfallfestigkeit.
 
@@ -79,8 +85,8 @@ Beim Einlesen prüft der Installer die geöffnete Datei. Er weist symbolische Li
 
 ### Entscheidungen für einen späteren Betrieb
 
-- **Mindestversion.** Jede Station führt ihre eigene Historie. Eine frische Station mit gleichem Ziel, gleicher Policy und gleichen Schlüsseln kann eine früher signierte Version annehmen. Für eine gemeinsame Untergrenze brauchen die Stationen einen authentisierten Mindeststand mit definiertem Geltungsbereich, Schutz vor Rückspielen und einer Regel für fehlende oder veraltete Informationen.
-- **Widerruf.** Eine höhere Version hebt eine bereits angenommene Freigabe nicht auf. `recover` setzt den offenen Auftrag fort. Ist die Freigabe strittig, die Wiederaufnahme bis zur Entscheidung aussetzen. Ein künftiger Widerruf braucht eine eigene authentisierte Entscheidung für die konkrete Freigabe, dauerhaft gespeicherten Sperrstatus und eine eindeutige Reihenfolge gegenüber der Aktivierung. Bereits aktivierte Pakete benötigen eine eigene Regel.
+- **ZL-004 bleibt offen.** Jede Station führt ihre eigene Historie. Eine frische Station mit gleichem Ziel, gleicher Policy und gleichen Schlüsseln kann eine früher signierte Version annehmen. Für eine gemeinsame Untergrenze brauchen die Stationen einen authentisierten Mindeststand mit definiertem Geltungsbereich, Schutz vor Rückspielen und einer Regel für fehlende oder veraltete Informationen.
+- **ZL-005 bleibt offen.** Eine höhere Version hebt eine bereits angenommene Freigabe nicht auf. `recover` setzt den offenen Auftrag fort. Ist die Freigabe strittig, die Wiederaufnahme bis zur Entscheidung aussetzen. Ein künftiger Widerruf braucht eine eigene authentisierte Entscheidung für die konkrete Freigabe, dauerhaft gespeicherten Sperrstatus und eine eindeutige Reihenfolge gegenüber der Aktivierung. Bereits aktivierte Pakete benötigen eine eigene Regel.
 
 ## Wie weit die Prüfung trägt
 

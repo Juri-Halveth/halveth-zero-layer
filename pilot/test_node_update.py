@@ -74,12 +74,86 @@ class UpdateTest(unittest.TestCase):
 
     def test_installs_exact_bytes_and_returns_same_receipt(self):
         first = self.cli("apply", self.root, *self.paths)
-        path = self.root / "packages" / first["sha256"]
+        path = self.root / "packages" / first["package_id"]
         self.assertEqual(path.read_bytes(), IMAGE)
         before = path.stat().st_mtime_ns
         self.assertEqual(first, self.cli("apply", self.root, *self.paths))
         self.assertEqual(before, path.stat().st_mtime_ns)
         self.assertEqual(self.cli("status", self.root), dict(active=first, pending=None, completed=1))
+
+    def test_full_hashes_and_wire_order(self):
+        pair = u.artifact_hashes(b"abc")
+        self.assertEqual(pair, (
+            bytes.fromhex("ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+                          "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f"),
+            bytes.fromhex("b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e"
+                          "10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0")))
+        body, proof, image = signed(b"abc")[1]
+        self.assertEqual(len(body), 220)
+        self.assertEqual(body[92:], pair[0] + pair[1])
+        receipt = u.apply(self.root, body, proof, image)
+        self.assertEqual(receipt["profile"], "v2")
+        self.assertEqual(receipt["sha512"], pair[0].hex())
+        self.assertEqual(receipt["sha3_512"], pair[1].hex())
+
+    def test_valid_signatures_never_replace_either_hash_comparison(self):
+        body, _, image = self.job
+        a, b = u.artifact_hashes(image)
+        # Last-byte changes retain the exact same filesystem locator.
+        flip = lambda data: data[:-1] + bytes([data[-1] ^ 1])
+        for pair in ((flip(a), b), (a, flip(b)), (b, a), (a, a), (b, b)):
+            changed = body[:92] + b"".join(pair)
+            result = subprocess.run([FIXTURE], input=changed, capture_output=True,
+                                    timeout=30, check=True).stdout
+            self.assertEqual(result[:u.KEY_BYTES], self.keys)
+            proof = result[u.KEY_BYTES:]
+            u.check_proof(self.keys, changed, proof)
+            with self.assertRaisesRegex(u.Rejected, "package bytes"):
+                u.apply(self.root, changed, proof, image)
+        self.assertEqual(u.status(self.root), dict(active=None, pending=None, completed=0))
+        self.assertEqual(list((self.root / "packages").iterdir()), [])
+
+    def test_recovery_rechecks_each_full_digest_with_valid_proof(self):
+        body, proof, image = self.job
+        with closing(u.connect(self.root)) as db:
+            u.accept(db, body, proof, image)
+            for offset in (155, 219):
+                changed = body[:offset] + bytes([body[offset] ^ 1]) + body[offset+1:]
+                result = subprocess.run([FIXTURE], input=changed, capture_output=True,
+                                        timeout=30, check=True).stdout
+                other = result[u.KEY_BYTES:]
+                u.check_proof(self.keys, changed, other)
+                db.execute("UPDATE jobs SET body=?, proof=?", (changed, other))
+                with self.assertRaisesRegex(u.Rejected, "package bytes"):
+                    u.recover(self.root)
+                self.assertEqual(db.execute("SELECT image FROM jobs").fetchone()[0], image)
+                self.assertEqual(u.status(self.root)["completed"], 0)
+                self.assertEqual(list((self.root / "packages").iterdir()), [])
+            db.execute("UPDATE jobs SET body=?, proof=?", (body, proof))
+        self.assertEqual(u.recover(self.root)["state"], "installed")
+
+    def test_status_checks_digest_suffixes_beyond_locator(self):
+        u.apply(self.root, *self.job)
+        body = self.job[0]
+        with closing(u.connect(self.root)) as db:
+            for offset in (155, 219):
+                changed = body[:offset] + bytes([body[offset] ^ 1]) + body[offset+1:]
+                self.assertEqual(u.package_id(u.BODY.unpack(changed)[-2:]),
+                                 u.package_id(u.BODY.unpack(body)[-2:]))
+                db.execute("UPDATE jobs SET body=?", (changed,))
+                with self.assertRaisesRegex(u.Rejected, "digest differs"):
+                    u.status(self.root)
+
+    def test_unknown_station_profiles_and_legacy_marker_stop_all_operations(self):
+        for version in (0, 1, 3, 2):
+            with closing(sqlite3.connect(self.root / u.DATABASE)) as db:
+                db.execute(f"PRAGMA user_version={version}")
+            if version == 2:
+                (self.root / "state.db").touch()
+            for fn, args in ((u.status, ()), (u.recover, ()), (u.apply, self.job)):
+                with self.assertRaises(u.Rejected):
+                    fn(self.root, *args)
+            self.assertEqual(list((self.root / "packages").iterdir()), [])
 
     def test_init_requires_explicit_consent_for_either_fixture_key(self):
         test_root = self.root.parent / "other"
@@ -116,7 +190,7 @@ class UpdateTest(unittest.TestCase):
     def test_update_binds_every_field_and_both_signatures(self):
         body, proof, image = self.job
         u.check_proof(self.keys, body, proof)
-        for offset in (0, 32, 64, 80, 84, 88, 92):  # target, policy, ID, version, digest
+        for offset in (0, 32, 64, 80, 84, 88, 92, 155, 156, 219):  # both digest boundaries
             changed = bytearray(body)
             changed[offset] ^= 1
             with self.subTest(field=offset), self.assertRaisesRegex(u.Rejected, "dual signature"):
@@ -177,7 +251,7 @@ class UpdateTest(unittest.TestCase):
             results = list(pool.map(submit, [self.job, other]))
         winner, = [r for r in results if r is not None]
         self.assertEqual(u.status(self.root), dict(active=winner, pending=None, completed=1))
-        self.assertEqual([p.name for p in (self.root / "packages").iterdir()], [winner["sha256"]])
+        self.assertEqual([p.name for p in (self.root / "packages").iterdir()], [winner["package_id"]])
 
     def test_package_size_and_path_contract(self):
         body, proof, image = self.job
@@ -202,7 +276,7 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(before["pending"]["state"], "installing")
         self.assertEqual(before["completed"], 1)
         # Existing, different bytes must not be overwritten or marked installed.
-        path = self.root / "packages" / before["pending"]["sha256"]
+        path = self.root / "packages" / before["pending"]["package_id"]
         path.write_bytes(b"partial")
         with self.assertRaisesRegex(u.Rejected, "stored package differs"):
             u.recover(self.root)
@@ -215,11 +289,11 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(after["active"]["version"], "1.0.1")
         self.assertEqual(after["completed"], 2)
         self.assertIsNone(after["pending"])
-        self.assertEqual((self.root / "packages" / after["active"]["sha256"]).read_bytes(), next_job[2])
+        self.assertEqual((self.root / "packages" / after["active"]["package_id"]).read_bytes(), next_job[2])
 
     def test_modified_installed_bytes_are_reported(self):
         row = u.apply(self.root, *self.job)
-        (self.root/"packages"/row["sha256"]).write_bytes(b"damaged")
+        (self.root/"packages"/row["package_id"]).write_bytes(b"damaged")
         for read in (lambda: u.status(self.root), lambda: u.apply(self.root,*self.job)):
             with self.assertRaisesRegex(u.Rejected, "digest differs"):
                 read()
@@ -257,7 +331,7 @@ class UpdateTest(unittest.TestCase):
         after = self.cli("status", self.root)
         self.assertEqual(after["completed"], 1)
         self.assertIsNone(after["pending"])
-        self.assertEqual((self.root/"packages"/after["active"]["sha256"]).read_bytes(), IMAGE)
+        self.assertEqual((self.root/"packages"/after["active"]["package_id"]).read_bytes(), IMAGE)
         self.assertEqual(after, self.cli("recover", self.root))
 
     def test_process_loss_after_accept(self): self.crash_case("accepted","accepted",False)
@@ -273,7 +347,7 @@ class UpdateTest(unittest.TestCase):
         folder = self.root / "packages"
         other = folder / "tmp-operator-note"
         other.write_bytes(b"keep")
-        known = {other.name, first["sha256"]}
+        known = {other.name, first["package_id"]}
         sizes = []
         for _ in range(3):
             child = subprocess.run([sys.executable, HERE, "interrupt", self.root, "rename"], timeout=30)
@@ -282,18 +356,18 @@ class UpdateTest(unittest.TestCase):
             sizes.append(sum(p.stat().st_size for p in folder.iterdir() if p.name not in known))
         recovered = u.recover(self.root)
         self.assertEqual(recovered["version"], "1.0.1")
-        self.assertEqual((folder / recovered["sha256"]).read_bytes(), job[2])
+        self.assertEqual((folder / recovered["package_id"]).read_bytes(), job[2])
         self.assertEqual(other.read_bytes(), b"keep")
         self.assertEqual(sizes, [len(job[2])] * 3)
-        self.assertEqual({p.name for p in folder.iterdir()}, known | {recovered["sha256"]})
+        self.assertEqual({p.name for p in folder.iterdir()}, known | {recovered["package_id"]})
         self.assertEqual(u.recover(self.root), dict(active=recovered, pending=None, completed=2))
 
     @unittest.skipUnless(os.name == "posix", "POSIX directory fsync")
     def test_directory_fsync_failure_must_be_retried_before_commit(self):
         first = u.apply(self.root, *self.job)
         job = signed(request=2, version=(1, 0, 1), image=b"next durable package")[1]
-        digest = u.BODY.unpack(job[0])[-1]
-        path = self.root / "packages" / digest.hex()
+        digest = u.BODY.unpack(job[0])[-2:]
+        path = self.root / "packages" / u.package_id(digest)
         real_fsync, real_bounded = os.fsync, u.bounded
         events = []
 
@@ -378,7 +452,7 @@ class UpdateTest(unittest.TestCase):
                 self.assertIsNone(current["active"])
                 self.assertEqual(current["completed"], 0)
                 self.assertEqual(current["pending"]["state"], "installing")
-                self.assertEqual((folder / current["pending"]["sha256"]).read_bytes(), self.job[2])
+                self.assertEqual((folder / current["pending"]["package_id"]).read_bytes(), self.job[2])
                 with closing(u.connect(self.root)) as db:
                     self.assertEqual(db.execute("SELECT image FROM jobs").fetchone()[0], self.job[2])
         self.assertEqual(len(attempts), 2)
@@ -388,7 +462,7 @@ class UpdateTest(unittest.TestCase):
     def test_partial_write_can_resume_but_unrelated_data_is_preserved(self):
         with closing(u.connect(self.root)) as db:
             u.accept(db, *self.job)
-        digest = u.status(self.root)["pending"]["sha256"]
+        digest = u.status(self.root)["pending"]["package_id"]
         tmp = self.root / "packages" / f".halveth-{digest}.part"
         tmp.write_bytes(b"unrelated")
         with self.assertRaisesRegex(u.Rejected, "staging"):
@@ -439,12 +513,12 @@ class UpdateTest(unittest.TestCase):
                 "UPDATE policy SET keys=zeroblob(1)", "UPDATE policy SET target=hex(zeroblob(16))")):
             root = self.root.parent / f"bad{i}"
             u.init(root, TARGET, POLICY, self.keys, allow_test_keys=True)
-            with closing(sqlite3.connect(root / "state.db")) as db, db:
+            with closing(sqlite3.connect(root / u.DATABASE)) as db, db:
                 db.execute(sql)
             for operation, args in ((u.status, ()), (u.recover, ()), (u.apply, self.job)):
                 with self.subTest(sql=sql, operation=operation.__name__), self.assertRaisesRegex(u.Rejected, "policy"):
                     operation(root, *args)
-            with closing(sqlite3.connect(root / "state.db")) as db:
+            with closing(sqlite3.connect(root / u.DATABASE)) as db:
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0], 0)
 
     def test_read_checks_the_open_file_and_enforces_the_limit(self):
