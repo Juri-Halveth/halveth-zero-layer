@@ -1,0 +1,335 @@
+{
+  "proven": [
+    "Synthetic offline source storage version 2 copied to separate storage version 3 on Windows and WSL; old and new genuine Rust verifier programs checked each signed row; bounded local process interruption checks passed."
+  ],
+  "falsified": [
+    "The legacy duplicate-image shared filename does not force the request-addressed target to share a filename in the tested fixture."
+  ],
+  "deepest_unknown": [
+    "Physical power-loss durability across Windows and POSIX, same-user adversarial replacement, and an authorized production cutover."
+  ],
+  "why_unknown": [
+    "No physical crash test, hostile concurrent writer, or production station was used; source quiescence is asserted by the caller."
+  ],
+  "known_techniques_relevant": [
+    "SQLite integrity check and transaction",
+    "bounded no-follow file reads",
+    "fsync",
+    "no-replace rename",
+    "request-ID file addressing"
+  ],
+  "historical_analogues": [
+    "Copy-then-publish directory migration",
+    "old v2 digest-addressed station"
+  ],
+  "available_tools": [
+    "Python 3",
+    "SQLite",
+    "Windows Rust verifier",
+    "WSL Rust verifier",
+    "local process-exit checkpoints"
+  ],
+  "missing_measurement_capability": [
+    "Power-failure injection with filesystem-level durability observation",
+    "independent live consumer cutover witness"
+  ],
+  "custom_tool_needed": [
+    "A controlled power-cut harness if physical persistence is to be claimed"
+  ],
+  "counterhypothesis": [
+    "The tested process exits succeed because the filesystem remains mounted; a true power loss can lose the published directory entry."
+  ],
+  "next_w_question": [
+    "Which trust selector authorizes a single v3 station after copy, and how is the v2 writer permanently quiesced?"
+  ],
+  "next_recursive_level": [
+    "Operator-controlled selector and physical persistence experiment"
+  ],
+  "next_safe_experiment": [
+    "Review this isolated prototype, then run a synthetic reboot or power-cut experiment on an owned disposable filesystem."
+  ],
+  "stop_condition": [
+    "Stop if the source cannot be proved offline, its ancestors are not controlled, a sidecar appears, any signature/hash/schema check fails, or destination is occupied."
+  ],
+  "critical_proof_condition": [
+    "Independent parent review, genuine verifier checks, and explicit cutover authority are required before any station-level use."
+  ],
+  "boundary": [
+    "Local synthetic stations only; no productive nodes, wallets, repository cutover, push, or publication."
+  ],
+  "reopen_trigger": [
+    "Parent adopts a reviewed prototype on a separate local candidate branch or a physical power-loss harness becomes available."
+  ],
+  "contract_version": "3.5.0",
+  "work_classes": [
+    "TRANSITION_WITNESS",
+    "TEMPORAL_BRANCHING"
+  ],
+  "network_active": false,
+  "state_changing": true,
+  "critical_factual_proof": false,
+  "authorization_contract": {
+    "target": "Disposable temporary station directories",
+    "owner": "Local HALVETH workspace operator",
+    "authorization_source": "User request for isolated migration experiment",
+    "program_policy": "No productive node or wallet changes and no external effect",
+    "in_scope_asset": "Synthetic v2 and v3 station files under disposable local temporary directories",
+    "test_identity": "Public Rust fixture keys only",
+    "prerequisites": "Pinned source hashes and real old/new verifier executables",
+    "stop_condition": "Any unexpected data, path, sidecar, signature, hash, version, or resource budget",
+    "data_boundary": "Local public-key fixture and inert package bytes",
+    "evidence_output": "Windows.json and WSL.json receipts",
+    "valid_at": "2026-12-12T14:01:16.883718+00:00"
+  },
+  "claims": [
+    {
+      "term": "synthetic migration checks passed",
+      "object_or_referent": "local migration experiment",
+      "scope": "Windows and WSL disposable fixture",
+      "source": "Windows.json and WSL.json",
+      "version": "storage 2 to 3",
+      "valid_at": "2026-12-12T14:01:16.883718+00:00",
+      "evidence_state": "OBSERVED"
+    },
+    {
+      "term": "physical crash durability",
+      "object_or_referent": "published target directory",
+      "scope": "Windows and POSIX",
+      "source": "not measured",
+      "version": "migration prototype",
+      "valid_at": "2026-12-12T14:01:16.883718+00:00",
+      "evidence_state": "NOT_PROVEN"
+    }
+  ],
+  "observability_cycle": {
+    "path_id": "local-migration-station-v2-v3",
+    "direction": "local source to sibling candidate",
+    "research_object": "synthetic storage migration",
+    "candidate_ordering": [
+      "source snapshot",
+      "private stage",
+      "published candidate"
+    ],
+    "boundary_point": "controlled local filesystem",
+    "infrastructure_controller": "local workspace operator",
+    "traffic_subjects": [
+      "synthetic station data only"
+    ],
+    "authorization_source": "user request for isolated experiment",
+    "observation_ids": [
+      "windows-test-receipt",
+      "wsl-test-receipt"
+    ],
+    "same_event_basis": "two platform-specific tests, not one shared event",
+    "time_binding": "receipt generation; intermediate physical time not instrumented",
+    "provenance_clusters": [
+      "same source fixture and test harness across platforms"
+    ],
+    "invertibility_state": "source preserved; no accepted cutover",
+    "coverage": "synthetic process exit and endpoint states, no physical crash",
+    "third_party_exposure_risk": "none in local disposable fixtures",
+    "data_class": "PUBLIC test keys and inert local package bytes",
+    "evidence_state": "OBSERVED",
+    "fusion_attempted": false,
+    "capture_planned": false,
+    "capture_started": false,
+    "persistent_sensor_planned": false,
+    "event_root_id_proves_same_event": false,
+    "fusion_proves_world_truth": false,
+    "first_divergence_automatically_security_bug": false,
+    "trust_discontinuity_crossed_by_fusion": false
+  },
+  "transition_cycle": {
+    "transition_id": "physical-power-loss-transition-open",
+    "transition_kind": "INSTALLATION",
+    "record_kind": "PLAN",
+    "object_or_referent": "published v3 station across power loss",
+    "scope": "future disposable owned filesystem",
+    "target_scope": "future disposable owned filesystem",
+    "authority_source": "not yet authorized for a physical power-cut experiment",
+    "input_state_id": "published-candidate-before-parent-fsync",
+    "transformation_id": "physical-power-loss-and-reboot",
+    "witness_id": "future-persistence-witness",
+    "timebase": "UTC_SYSTEM_CLOCK",
+    "observer_position": "OUT_OF_BAND_LOCAL_PROCESS",
+    "observer_effect": "BOUNDED_BUT_NOT_ZERO",
+    "intent_source": "migration durability question",
+    "artifact_source": "migrate_v2_storage.py and test receipts",
+    "execution_source": "not executed",
+    "completion_predicate": "rebooted target and source independently verified",
+    "coverage": "planned only",
+    "coverage_gaps": [
+      "no physical power-loss test"
+    ],
+    "capture_loss": "UNKNOWN_OUTSIDE_DECLARED_EVENTS",
+    "sampling_or_trigger": "EVENT_TRIGGERED",
+    "gap_ledger": [
+      "no physical power-loss test"
+    ],
+    "transient_retention": "HASHED_DERIVATIVE_ONLY",
+    "evidence_state": "NOT_PROVEN",
+    "observation_started": false,
+    "all_intermediate_states_observed": false,
+    "unobserved_means_absent": false,
+    "final_state_equality_excludes_transients": false,
+    "observer_independent_by_default": false,
+    "state_observations": [],
+    "transition_edges": [],
+    "terminal_state_ids": [],
+    "execution_edge_ids": [],
+    "outcome_state_ids": []
+  },
+  "coverage_cycle": {
+    "coverage_id": "future-power-loss-coverage",
+    "record_kind": "PLAN",
+    "object_or_referent": "future physical persistence experiment",
+    "target_scope": "disposable owned filesystem only",
+    "observer_id": "future-persistence-witness",
+    "authority_source": "not yet established for physical power-cut",
+    "observer_start": null,
+    "observer_stop": null,
+    "sampling": {
+      "mode": "EVENT_DRIVEN",
+      "sampling_rate_hz": null,
+      "trigger": "PLANNED_FILE_EVENT",
+      "maximum_detection_gap_ms": null,
+      "evidence_state": "NOT_PROVEN"
+    },
+    "clock": {
+      "source": "TO_BE_BOUND",
+      "precision_ms": null,
+      "drift_ppm": null,
+      "calibration": "NOT_PERFORMED",
+      "evidence_state": "NOT_PROVEN"
+    },
+    "event_buffer": {
+      "kind": "NONE",
+      "capacity_events": null,
+      "overflow_policy": "NOT_MATERIALIZED",
+      "overflow_observed": false,
+      "event_loss_state": "UNKNOWN",
+      "dropped_events": null,
+      "evidence_state": "NOT_PROVEN"
+    },
+    "blind_intervals": [],
+    "coverage_dimensions": {
+      "temporal": {
+        "scope": "future physical persistence test on disposable filesystem",
+        "method": "planned temporal witness; no observation yet",
+        "coverage_state": "PLANNED",
+        "evidence_state": "NOT_PROVEN"
+      },
+      "object": {
+        "scope": "future physical persistence test on disposable filesystem",
+        "method": "planned object witness; no observation yet",
+        "coverage_state": "PLANNED",
+        "evidence_state": "NOT_PROVEN"
+      },
+      "layer": {
+        "scope": "future physical persistence test on disposable filesystem",
+        "method": "planned layer witness; no observation yet",
+        "coverage_state": "PLANNED",
+        "evidence_state": "NOT_PROVEN"
+      },
+      "privilege": {
+        "scope": "future physical persistence test on disposable filesystem",
+        "method": "planned privilege witness; no observation yet",
+        "coverage_state": "PLANNED",
+        "evidence_state": "NOT_PROVEN"
+      },
+      "sensor": {
+        "scope": "future physical persistence test on disposable filesystem",
+        "method": "planned sensor witness; no observation yet",
+        "coverage_state": "PLANNED",
+        "evidence_state": "NOT_PROVEN"
+      },
+      "capture_reliability": {
+        "scope": "future physical persistence test on disposable filesystem",
+        "method": "planned capture_reliability witness; no observation yet",
+        "coverage_state": "PLANNED",
+        "evidence_state": "NOT_PROVEN"
+      }
+    },
+    "evidence_state": "NOT_PROVEN",
+    "observation_started": false,
+    "all_states_observed": false,
+    "no_event_observed_means_event_absent": false,
+    "validator_proves_model_complete": false
+  },
+  "temporal_branch_cycle": {
+    "branch_id": "storage-v2-to-v3-migration-experiment",
+    "record_kind": "OBSERVED_RUN",
+    "object_or_referent": "separate local migration prototype",
+    "scope": "synthetic offline station only",
+    "authority_source": "user request and parent-scoped assignment",
+    "base_state": {
+      "state_id": "legacy-v2-source-snapshot",
+      "content_digest": "sha256:3ad2ec6ce152aeaf67e2fb74983f2cb906eb984b3eab7968ccc383987e831243",
+      "current_digest": "sha256:3ad2ec6ce152aeaf67e2fb74983f2cb906eb984b3eab7968ccc383987e831243",
+      "captured_at": "2026-12-12T14:01:16.883718+00:00",
+      "immutable": true,
+      "state": "STABLE",
+      "evidence_state": "OBSERVED"
+    },
+    "becoming": {
+      "witness_id": "windows-and-wsl-local-test",
+      "transition_record_id": "synthetic-process-migration-tests",
+      "observation_started": true,
+      "state_ids": [
+        "legacy-v2-source-snapshot",
+        "v3-local-candidate"
+      ],
+      "edge_ids": [
+        "synthetic-copy-and-publish"
+      ],
+      "known_coverage_gaps": [
+        "physical-power-loss",
+        "hostile-concurrent-writer",
+        "productive-cutover"
+      ],
+      "claim_relevant_coverage_gaps": [
+        "physical-power-loss",
+        "productive-cutover"
+      ],
+      "provenance_valid": true,
+      "evidence_state": "OBSERVED"
+    },
+    "candidate_state": {
+      "state_id": "v3-local-candidate",
+      "produced_from_base_state_id": "legacy-v2-source-snapshot",
+      "content_digest": "sha256:5eac419f170402942a5d4a49a2985474baa75f96677cfd77d3bdfc71fa3217f8",
+      "state": "CANDIDATE_PENDING_MERGE",
+      "evidence_state": "OBSERVED"
+    },
+    "acceptance_gate": {
+      "version_bound_oracle": "pinned-v2-v3-synthetic-rust-verifier-test",
+      "same_oracle_used": true,
+      "expected_invariants_hold": true,
+      "forbidden_effects": [],
+      "candidate_tests_pass": true,
+      "human_intent_match": true,
+      "evidence_refs": [
+        "Windows.json",
+        "WSL.json"
+      ]
+    },
+    "forward_port": {
+      "mode": "NONE",
+      "selected_units": [],
+      "rejected_units": [],
+      "base_satisfied_dependencies": [],
+      "dependency_closed": true,
+      "applied_to_fresh_base": false
+    },
+    "decision_state": "CANDIDATE_PENDING_MERGE",
+    "evidence_state": "OBSERVED",
+    "source_effects": 0,
+    "external_effects": 0,
+    "base_mutated": false,
+    "hash_proves_semantic_compatibility": false,
+    "rollback_erases_global_history": false,
+    "all_intermediate_states_observed": false,
+    "candidate_accepted_without_merge": false,
+    "validator_materialized_merge": false
+  }
+}

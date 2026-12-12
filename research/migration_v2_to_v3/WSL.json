@@ -1,0 +1,45 @@
+{
+  "oldSource": "3ad2ec6ce152aeaf67e2fb74983f2cb906eb984b3eab7968ccc383987e831243",
+  "newSource": "d3d18df20d31a5c3a70118402b31c008bcd6d4228d74ed76ded5e3b69f309820",
+  "oldRustVerifier": "7ab423e904d6320445cb724714de7eaf4e5574e2de4e6b84f23f58ce788712b2",
+  "newRustVerifier": "7ab423e904d6320445cb724714de7eaf4e5574e2de4e6b84f23f58ce788712b2",
+  "checks": {
+    "deduplicated_legacy_and_pending": {
+      "sourceFiles": 1,
+      "targetInstalledFiles": 2,
+      "sourceRows": 3,
+      "targetCompleted": 2,
+      "pendingPreserved": true,
+      "exactSourceHashUnchanged": true,
+      "sourceUserVersion": 2,
+      "targetUserVersion": 3
+    },
+    "boundedness": {
+      "databasePreReadLimit": true,
+      "maximumRowsBeforeMaterialization": true,
+      "databaseImageSqlAggregate": true,
+      "installedImageAggregateBeforeRead": true
+    },
+    "explicit_later_recovery": {
+      "completed": 3,
+      "sourcePendingStill": true
+    },
+    "occupied_destination": true,
+    "prepublication_interruptions": 5,
+    "postpublication_interrupt": {
+      "targetValid": true,
+      "sourceUnchanged": true,
+      "parentDirectorySyncNotCompleted": true
+    },
+    "process_exits": [
+      "after_copy_0",
+      "after_publish"
+    ],
+    "source_change_detected": true,
+    "legacy_collision_pending": {
+      "pendingPreservedBeforeManualRecovery": true,
+      "explicitRecoveryCompleted": true,
+      "oldSourceUnchanged": true
+    }
+  }
+}
