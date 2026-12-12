@@ -17,6 +17,8 @@ from contextlib import closing, contextmanager
 
 BODY = struct.Struct(">32s32s16sIII64s64s")
 DATABASE = "state-v2.db"
+# Database layout revision, not the signed wire protocol version.
+STORAGE_VERSION = 3
 ML_KEY_BYTES = 2592
 KEY_BYTES = ML_KEY_BYTES + 64
 # SHA-256 of each public key from update_fixture, including both alternate fixtures.
@@ -94,8 +96,8 @@ def _check_policy(target, policy, keys):
 
 
 def _policy(db):
-    if db.execute("PRAGMA user_version").fetchone()[0] != 2:
-        raise Rejected("v2 station profile required")
+    if db.execute("PRAGMA user_version").fetchone()[0] != STORAGE_VERSION:
+        raise Rejected("v2 request-addressed storage profile required; no automatic migration")
     try:
         rows = db.execute("SELECT target, policy_id, keys FROM policy LIMIT 2").fetchall()
     except sqlite3.OperationalError as error:
@@ -108,8 +110,8 @@ def _policy(db):
     return rows[0]
 
 
-def _publish_station(stage, root):
-    # A plain POSIX rename can silently replace an existing empty directory.
+def _rename_noreplace(stage, root):
+    # A plain POSIX rename can replace a file or an empty directory.
     if os.name == "nt":
         os.rename(stage, root)  # On Windows an existing destination always fails.
         return
@@ -120,10 +122,14 @@ def _publish_station(stage, root):
     elif sys.platform == "darwin" and hasattr(libc, "renamex_np"):
         rc = libc.renamex_np(os.fsencode(stage), os.fsencode(root), 0x04)  # RENAME_EXCL
     else:
-        raise OSError("atomic no-replace station creation unavailable")
+        raise OSError("atomic no-replace publication unavailable")
     if rc != 0:
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), str(root))
+
+
+def _publish_station(stage, root):
+    _rename_noreplace(stage, root)
 
 
 def init(root, target, policy, keys, *, allow_test_keys=False):
@@ -141,7 +147,7 @@ def init(root, target, policy, keys, *, allow_test_keys=False):
     try:
         (stage / "packages").mkdir(mode=0o700)
         with closing(sqlite3.connect(stage / DATABASE, isolation_level=None)) as db, locked(db):
-            db.execute("PRAGMA user_version=2")
+            db.execute(f"PRAGMA user_version={STORAGE_VERSION}")
             db.execute("CREATE TABLE policy(target BLOB NOT NULL, policy_id BLOB NOT NULL, keys BLOB NOT NULL)")
             db.execute("""CREATE TABLE jobs(id BLOB PRIMARY KEY, version BLOB NOT NULL,
                 body BLOB NOT NULL, proof BLOB NOT NULL, image BLOB,
@@ -186,17 +192,36 @@ def artifact_hashes(image):
     return hashlib.sha512(image).digest(), hashlib.sha3_512(image).digest()
 
 
-def package_id(digests):
-    # Short filesystem locator only. A path match never authorizes an image.
-    sha2, sha3 = digests
-    return (sha2[:16] + sha3[:16]).hex()
+def package_id(request):
+    # Injective encoding of the signed 16-byte request, not an artifact hash.
+    if not isinstance(request, bytes) or len(request) != 16:
+        raise Rejected("invalid request ID for package address")
+    return "req-" + request.hex()
+
+
+def _package_paths(root, request):
+    folder = root / "packages"
+    address = package_id(request)
+    return folder / address, folder / f".halveth-{address}.part"
+
+
+def _require_unused_path(path):
+    # Fail closed on all occupied final components, including dangling links.
+    # Do not silently adopt even byte-identical files for an unaccepted request.
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return
+    raise Rejected("request package or staging path already occupied; operator review required")
 
 
 def receipt(row):
     _, _, request, major, minor, patch, sha2, sha3 = BODY.unpack(row["body"])
+    if row["id"] != request:
+        raise Rejected("stored request ID differs from manifest")
     return dict(request=request.hex(), version=f"{major}.{minor}.{patch}",
                 profile="v2", sha512=sha2.hex(), sha3_512=sha3.hex(),
-                package_id=package_id((sha2, sha3)), state=row["state"])
+                package_id=package_id(request), state=row["state"])
 
 
 def validate(db, body, proof, image):
@@ -213,7 +238,7 @@ def validate(db, body, proof, image):
     return request, struct.pack(">III", major, minor, patch)
 
 
-def accept(db, body, proof, image):
+def accept(root, db, body, proof, image):
     with locked(db):
         request, version = validate(db, body, proof, image)
         previous = db.execute("SELECT body FROM jobs WHERE id=?", (request,)).fetchone()
@@ -225,6 +250,10 @@ def accept(db, body, proof, image):
             raise Rejected("another accepted request requires recovery")
         if db.execute("SELECT 1 FROM jobs WHERE version >= ?", (version,)).fetchone():
             raise Rejected("version must increase")
+        # No job owns these paths yet. Refuse conflicts BEFORE persisting a
+        # pending request, so unrelated future requests can still be accepted.
+        for path in _package_paths(root, request):
+            _require_unused_path(path)
         db.execute("INSERT INTO jobs VALUES(?,?,?,?,?, 'accepted')",
                    (request, version, body, proof, image))
         return request
@@ -244,12 +273,10 @@ def _discard_interrupted_write(tmp, image):
     tmp.unlink()
 
 
-def publish(root, digests, image):
+def publish(root, request, image):
     # Called under finish's BEGIN IMMEDIATE. The one pending job owns this
     # reserved slot even across process loss. Never sweep old tmp* names.
-    folder = root / "packages"
-    path = folder / package_id(digests)
-    tmp = folder / f".halveth-{package_id(digests)}.part"
+    path, tmp = _package_paths(root, request)
     _discard_interrupted_write(tmp, image)
     if os.path.lexists(path):
         # finish compares both existing and newly published files before activation.
@@ -261,7 +288,7 @@ def publish(root, digests, image):
         stream.write(image)
         stream.flush()
         os.fsync(stream.fileno())
-    os.replace(tmp, path)
+    _rename_noreplace(tmp, path)
 
 
 def _sync_package_directory(folder):
@@ -279,11 +306,12 @@ def finish(root, db, request):
     with locked(db):
         row = db.execute("SELECT * FROM jobs WHERE id=?", (request,)).fetchone()
         if row["state"] != "installed":
-            validate(db, row["body"], row["proof"], row["image"])
-            digests = BODY.unpack(row["body"])[-2:]
-            publish(root, digests, row["image"])
+            validated_request, version = validate(db, row["body"], row["proof"], row["image"])
+            if validated_request != request or version != row["version"]:
+                raise Rejected("stored request ID or version differs from manifest")
+            publish(root, request, row["image"])
             # Keep the recoverable DB copy until the file itself has been read back.
-            if bounded(root / "packages" / package_id(digests), IMAGE_LIMIT) != row["image"]:
+            if bounded(_package_paths(root, request)[0], IMAGE_LIMIT) != row["image"]:
                 raise Rejected("stored package differs from approved bytes")
             # ZL-006: a previous rename may have succeeded before directory fsync
             # failed. Every pending attempt must sync the directory before commit,
@@ -296,15 +324,18 @@ def finish(root, db, request):
 
 
 def verify_installed(root, row):
-    digests = BODY.unpack(row["body"])[-2:]
-    image = bounded(root / "packages" / package_id(digests), IMAGE_LIMIT)
+    fields = BODY.unpack(row["body"])
+    request, digests = fields[2], fields[-2:]
+    if row["id"] != request:
+        raise Rejected("stored request ID differs from manifest")
+    image = bounded(_package_paths(root, request)[0], IMAGE_LIMIT)
     if artifact_hashes(image) != digests:
         raise Rejected("installed package digest differs")
 
 
 def apply(root, body, proof, image):
     with closing(connect(root)) as db:
-        return finish(root, db, accept(db, body, proof, image))
+        return finish(root, db, accept(root, db, body, proof, image))
 
 
 def recover(root):
