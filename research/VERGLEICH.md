@@ -55,7 +55,7 @@ Die Rust-Tests prüfen veränderte Präfixe bei unverändertem Körper, auch mit
 
 Die 64 Hexzeichen des Dateinamens bestehen aus je 16 Präfixbytes. Für die signierte Bindung und den Vergleich gelten alle 128 Hashbytes. Eine Namenskollision mit abweichenden Bytes würde die Ablage blockieren. Suffixänderungen bei identischem Dateinamen wurden separat geprüft. Der kontrollierte Datenbankzustand ist wie in v1 Teil der Vertrauensbasis. `status` liest die aktive Datei und prüft die Hashwerte, ohne die Historie erneut zu authentisieren.
 
-**ZL-004 bleibt offen.** Getrennte Stationen teilen keine authentisierte Mindestversion. **ZL-005 bleibt offen.** Eine höhere Version widerruft keinen offenen Auftrag. Beide bisherigen Verhaltensweisen bleiben in den Tests sichtbar. Dieses Experiment führt keine automatische Migration ein.
+**Historischer Stand dieses Vergleichs:** ZL-004 und ZL-005 waren hier offen. Der spätere v2-Integrationskandidat ergänzt einen DevNet-Mindestversionsadapter, lokalen Widerruf und getrennte Seitenmigrationen; sein [Prüfbericht](INTEGRATION-v2-PRUEFBERICHT.md) ist für den aktuellen Branch maßgeblich. Dieser ursprüngliche Vergleich und seine Messwerte bleiben als damalige Belege erhalten.
 
 ## Welche Arbeit anfällt
 

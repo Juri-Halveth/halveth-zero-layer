@@ -1,0 +1,32 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -28,0 +29 @@
++openssl = { version = "0.10", features = ["vendored"] }
+--- a/src/cli/generic_call.rs
++++ b/src/cli/generic_call.rs
+@@ -118,0 +119,3 @@
++				.await?,
++		("System", "remark_with_event") =>
++			submit_system_remark_with_event(quantus_client, from_keypair, &args, tip_amount, execution_mode)
+@@ -253,0 +257,21 @@
++/// Local integration tooling: submit the runtime's event-emitting remark call.
++async fn submit_system_remark_with_event(
++	quantus_client: &crate::chain::client::QuantusClient,
++	from_keypair: &WalletSigner,
++	args: &[Value],
++	tip: Option<u128>,
++	execution_mode: crate::cli::common::ExecutionMode,
++) -> crate::error::Result<subxt::utils::H256> {
++	if args.len() != 1 {
++		return Err(QuantusError::Generic(
++			"System remark_with_event requires 1 string argument".to_string(),
++		));
++	}
++	let remark = args[0].as_str().ok_or_else(||
++		QuantusError::Generic("Argument must be a string (remark)".to_string()))?;
++	let call = quantus_subxt::api::tx().system().remark_with_event(remark.as_bytes().to_vec());
++	crate::cli::common::submit_transaction(
++		quantus_client, from_keypair, call, tip, execution_mode,
++	).await
++}
++

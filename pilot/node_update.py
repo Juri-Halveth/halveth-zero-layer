@@ -251,9 +251,13 @@ def validate(db, body, proof, image):
     return request, struct.pack(">III", major, minor, patch)
 
 
-def accept(root, db, body, proof, image):
+def accept(root, db, body, proof, image, *, gate=None):
+    if os.path.lexists(root / "chain-policy.json") and gate is None:
+        raise Rejected("chain-bound station requires a verified current chain gate")
     with locked(db):
         request, version = validate(db, body, proof, image)
+        if gate is not None:
+            gate(body)
         revoked = db.execute("SELECT body FROM revocations WHERE id=?", (request,)).fetchone()
         if revoked:
             if revoked["body"] != body:
@@ -318,15 +322,24 @@ def _sync_package_directory(folder):
             os.close(directory)
 
 
-def finish(root, db, request):
+def finish(root, db, request, *, gate=None):
+    if os.path.lexists(root / "chain-policy.json") and gate is None:
+        raise Rejected("chain-bound station requires a verified current chain gate")
     with locked(db):
         if db.execute("SELECT 1 FROM revocations WHERE id=?", (request,)).fetchone():
             raise Rejected("revoked request cannot be installed")
+        row = db.execute("SELECT body FROM jobs WHERE id=?", (request,)).fetchone()
+        if row is None:
+            raise Rejected("request missing at finish")
+        if gate is not None:
+            gate(row["body"])
         db.execute("UPDATE jobs SET state='installing' WHERE id=? AND state='accepted'", (request,))
     with locked(db):
         if db.execute("SELECT 1 FROM revocations WHERE id=?", (request,)).fetchone():
             raise Rejected("revoked request cannot be installed")
         row = db.execute("SELECT * FROM jobs WHERE id=?", (request,)).fetchone()
+        if gate is not None:
+            gate(row["body"])
         if row["state"] != "installed":
             validated_request, version = validate(db, row["body"], row["proof"], row["image"])
             if validated_request != request or version != row["version"]:
@@ -355,15 +368,19 @@ def verify_installed(root, row):
         raise Rejected("installed package digest differs")
 
 
-def apply(root, body, proof, image):
+def apply(root, body, proof, image, *, gate=None):
+    if os.path.lexists(root / "chain-policy.json") and gate is None:
+        raise Rejected("chain-bound station requires a verified current chain gate")
     with closing(connect(root)) as db:
-        return finish(root, db, accept(root, db, body, proof, image))
+        return finish(root, db, accept(root, db, body, proof, image, gate=gate), gate=gate)
 
 
-def recover(root):
+def recover(root, *, gate=None):
+    if os.path.lexists(root / "chain-policy.json") and gate is None:
+        raise Rejected("chain-bound station requires a verified current chain gate")
     with closing(connect(root)) as db:
         row = db.execute("SELECT id FROM jobs WHERE state IN ('accepted','installing')").fetchone()
-        return finish(root, db, row["id"]) if row else status(root)
+        return finish(root, db, row["id"], gate=gate) if row else status(root)
 
 
 def revoke(root, body, proof):

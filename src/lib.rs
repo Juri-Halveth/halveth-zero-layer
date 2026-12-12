@@ -54,6 +54,11 @@ const UPDATE_DOMAIN: &[u8] =
     b"HALVETH/install/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0";
 const REVOKE_DOMAIN: &[u8] =
     b"HALVETH/revoke/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0";
+const FLOOR_DOMAIN: &[u8] =
+    b"HALVETH/min-version/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0";
+/// Magic[8], genesis[32], group[32], target[32], policy[32], sequence[u64 BE],
+/// minimum version[3 x u32 BE], previous certificate SHA-512[64].
+pub const FLOOR_BODY_BYTES: usize = 220;
 
 pub fn update_message(
     body: &[u8; UPDATE_BODY_BYTES],
@@ -91,6 +96,24 @@ pub fn verify_revocation(
     signatures: &[u8],
 ) -> Result<(), ml_dsa::Error> {
     verify_pair(&revoke_message(body), ml_key, slh_key, signatures)
+}
+
+/// Domain-separated minimum-version decision. The chain only orders and publishes
+/// this decision; HALVETH's two policy keys remain its release authority.
+pub fn floor_message(body: &[u8; FLOOR_BODY_BYTES]) -> [u8; FLOOR_DOMAIN.len() + FLOOR_BODY_BYTES] {
+    let mut message = [0; FLOOR_DOMAIN.len() + FLOOR_BODY_BYTES];
+    message[..FLOOR_DOMAIN.len()].copy_from_slice(FLOOR_DOMAIN);
+    message[FLOOR_DOMAIN.len()..].copy_from_slice(body);
+    message
+}
+
+pub fn verify_floor(
+    body: &[u8; FLOOR_BODY_BYTES],
+    ml_key: &ml_dsa::VerifyingKey<MlDsa87>,
+    slh_key: &slh_dsa::VerifyingKey<Sha2_256s>,
+    signatures: &[u8],
+) -> Result<(), ml_dsa::Error> {
+    verify_pair(&floor_message(body), ml_key, slh_key, signatures)
 }
 
 fn verify_pair(
