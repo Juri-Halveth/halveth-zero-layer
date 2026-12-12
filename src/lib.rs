@@ -52,6 +52,8 @@ pub fn verify_approval(
 pub const UPDATE_BODY_BYTES: usize = 220;
 const UPDATE_DOMAIN: &[u8] =
     b"HALVETH/install/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0";
+const REVOKE_DOMAIN: &[u8] =
+    b"HALVETH/revoke/quantus-node/v2/ML-DSA-87+SLH-DSA-SHA2-256s/SHA-512+SHA3-512\0";
 
 pub fn update_message(
     body: &[u8; UPDATE_BODY_BYTES],
@@ -69,6 +71,26 @@ pub fn verify_update(
     signatures: &[u8],
 ) -> Result<(), ml_dsa::Error> {
     verify_pair(&update_message(body), ml_key, slh_key, signatures)
+}
+
+/// A terminal cancellation of this exact update body. The separate domain
+/// prevents an update signature from serving as a revocation signature.
+pub fn revoke_message(
+    body: &[u8; UPDATE_BODY_BYTES],
+) -> [u8; REVOKE_DOMAIN.len() + UPDATE_BODY_BYTES] {
+    let mut message = [0; REVOKE_DOMAIN.len() + UPDATE_BODY_BYTES];
+    message[..REVOKE_DOMAIN.len()].copy_from_slice(REVOKE_DOMAIN);
+    message[REVOKE_DOMAIN.len()..].copy_from_slice(body);
+    message
+}
+
+pub fn verify_revocation(
+    body: &[u8; UPDATE_BODY_BYTES],
+    ml_key: &ml_dsa::VerifyingKey<MlDsa87>,
+    slh_key: &slh_dsa::VerifyingKey<Sha2_256s>,
+    signatures: &[u8],
+) -> Result<(), ml_dsa::Error> {
+    verify_pair(&revoke_message(body), ml_key, slh_key, signatures)
 }
 
 fn verify_pair(

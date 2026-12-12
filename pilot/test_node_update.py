@@ -145,7 +145,7 @@ class UpdateTest(unittest.TestCase):
                     u.status(self.root)
 
     def test_unknown_station_profiles_and_legacy_marker_stop_all_operations(self):
-        for version in (0, 1, 2, 4, u.STORAGE_VERSION):
+        for version in (0, 1, 2, 3, u.STORAGE_VERSION):
             with closing(sqlite3.connect(self.root / u.DATABASE)) as db:
                 db.execute(f"PRAGMA user_version={version}")
             if version == u.STORAGE_VERSION:

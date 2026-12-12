@@ -18,7 +18,7 @@ from contextlib import closing, contextmanager
 BODY = struct.Struct(">32s32s16sIII64s64s")
 DATABASE = "state-v2.db"
 # Database layout revision, not the signed wire protocol version.
-STORAGE_VERSION = 3
+STORAGE_VERSION = 4
 ML_KEY_BYTES = 2592
 KEY_BYTES = ML_KEY_BYTES + 64
 # SHA-256 of each public key from update_fixture, including both alternate fixtures.
@@ -33,6 +33,7 @@ SIGNATURE_BYTES = 4627 + 29792
 IMAGE_LIMIT = 64 * 1024 * 1024  # Local fixture profile
 PROJECT = Path(__file__).resolve().parents[1]
 VERIFY = PROJECT / "target/release" / ("verify_update.exe" if os.name == "nt" else "verify_update")
+VERIFY_REVOKE = PROJECT / "target/release" / ("verify_revocation.exe" if os.name == "nt" else "verify_revocation")
 
 
 class Rejected(ValueError):
@@ -87,6 +88,15 @@ def check_proof(keys, body, proof):
     result = subprocess.run([VERIFY], input=keys + body + proof, capture_output=True, timeout=30)
     if result.returncode:
         raise Rejected("dual signature check failed")
+
+
+def check_revocation(keys, body, proof):
+    if len(keys) != KEY_BYTES or len(body) != BODY.size or len(proof) != SIGNATURE_BYTES:
+        raise Rejected("wrong revocation key, manifest or signature length")
+    result = subprocess.run([VERIFY_REVOKE], input=keys + body + proof,
+                            capture_output=True, timeout=30)
+    if result.returncode:
+        raise Rejected("dual revocation signature check failed")
 
 
 def _check_policy(target, policy, keys):
@@ -151,8 +161,11 @@ def init(root, target, policy, keys, *, allow_test_keys=False):
             db.execute("CREATE TABLE policy(target BLOB NOT NULL, policy_id BLOB NOT NULL, keys BLOB NOT NULL)")
             db.execute("""CREATE TABLE jobs(id BLOB PRIMARY KEY, version BLOB NOT NULL,
                 body BLOB NOT NULL, proof BLOB NOT NULL, image BLOB,
-                state TEXT NOT NULL CHECK(state IN ('accepted','installing','installed')))""")
-            db.execute("CREATE UNIQUE INDEX one_pending ON jobs((1)) WHERE state != 'installed'")
+                state TEXT NOT NULL CHECK(state IN ('accepted','installing','installed','revoked')))""")
+            db.execute("CREATE UNIQUE INDEX one_pending ON jobs((1)) WHERE state IN ('accepted','installing')")
+            db.execute("""CREATE TABLE revocations(id BLOB PRIMARY KEY NOT NULL,
+                body BLOB NOT NULL, proof BLOB NOT NULL,
+                CHECK(length(id)=16), CHECK(length(body)=220), CHECK(length(proof)=34419))""")
             db.execute("INSERT INTO policy VALUES(?,?,?)", (target, policy, keys))
             _policy(db)
         _publish_station(stage, root)
@@ -241,12 +254,17 @@ def validate(db, body, proof, image):
 def accept(root, db, body, proof, image):
     with locked(db):
         request, version = validate(db, body, proof, image)
+        revoked = db.execute("SELECT body FROM revocations WHERE id=?", (request,)).fetchone()
+        if revoked:
+            if revoked["body"] != body:
+                raise Rejected("request ID reserved by another revoked manifest")
+            raise Rejected("revoked request cannot be retried")
         previous = db.execute("SELECT body FROM jobs WHERE id=?", (request,)).fetchone()
         if previous:
             if previous["body"] != body:
                 raise Rejected("request ID already bound to another manifest")
             return request
-        if db.execute("SELECT 1 FROM jobs WHERE state != 'installed'").fetchone():
+        if db.execute("SELECT 1 FROM jobs WHERE state IN ('accepted','installing')").fetchone():
             raise Rejected("another accepted request requires recovery")
         if db.execute("SELECT 1 FROM jobs WHERE version >= ?", (version,)).fetchone():
             raise Rejected("version must increase")
@@ -302,8 +320,12 @@ def _sync_package_directory(folder):
 
 def finish(root, db, request):
     with locked(db):
+        if db.execute("SELECT 1 FROM revocations WHERE id=?", (request,)).fetchone():
+            raise Rejected("revoked request cannot be installed")
         db.execute("UPDATE jobs SET state='installing' WHERE id=? AND state='accepted'", (request,))
     with locked(db):
+        if db.execute("SELECT 1 FROM revocations WHERE id=?", (request,)).fetchone():
+            raise Rejected("revoked request cannot be installed")
         row = db.execute("SELECT * FROM jobs WHERE id=?", (request,)).fetchone()
         if row["state"] != "installed":
             validated_request, version = validate(db, row["body"], row["proof"], row["image"])
@@ -340,8 +362,31 @@ def apply(root, body, proof, image):
 
 def recover(root):
     with closing(connect(root)) as db:
-        row = db.execute("SELECT id FROM jobs WHERE state != 'installed'").fetchone()
+        row = db.execute("SELECT id FROM jobs WHERE state IN ('accepted','installing')").fetchone()
         return finish(root, db, row["id"]) if row else status(root)
+
+
+def revoke(root, body, proof):
+    """Record an irreversible decision for exactly this signed update body."""
+    with closing(connect(root)) as db, locked(db):
+        policy = _policy(db)
+        if len(body) != BODY.size:
+            raise Rejected("wrong revocation manifest length")
+        target, rule, request, *_ = BODY.unpack(body)
+        if target != policy["target"] or rule != policy["policy_id"]:
+            raise Rejected("different target or policy")
+        check_revocation(policy["keys"], body, proof)
+        previous = db.execute("SELECT body FROM revocations WHERE id=?", (request,)).fetchone()
+        if previous and previous["body"] != body:
+            raise Rejected("request ID already revoked for another manifest")
+        job = db.execute("SELECT body, state FROM jobs WHERE id=?", (request,)).fetchone()
+        if job and job["body"] != body:
+            raise Rejected("request ID already bound to another manifest")
+        if not previous:
+            db.execute("INSERT INTO revocations VALUES(?,?,?)", (request, body, proof))
+        if job and job["state"] in ("accepted", "installing"):
+            db.execute("UPDATE jobs SET state='revoked' WHERE id=?", (request,))
+        return dict(request=request.hex(), decision="revoked", historical_state=job["state"] if job else None)
 
 
 def status(root):
@@ -349,17 +394,30 @@ def status(root):
         db.execute("BEGIN")
         _policy(db)
         active = db.execute("SELECT * FROM jobs WHERE state='installed' ORDER BY version DESC LIMIT 1").fetchone()
-        pending = db.execute("SELECT * FROM jobs WHERE state != 'installed'").fetchone()
+        pending = db.execute("SELECT * FROM jobs WHERE state IN ('accepted','installing')").fetchone()
+        is_active_revoked = bool(active and db.execute("SELECT 1 FROM revocations WHERE id=?", (active["id"],)).fetchone())
         if active:
             verify_installed(root, active)
-        return dict(active=receipt(active) if active else None, pending=receipt(pending) if pending else None,
+        return dict(active=receipt(active) if active and not is_active_revoked else None,
+                    pending=receipt(pending) if pending else None,
                     completed=db.execute("SELECT COUNT(*) FROM jobs WHERE state='installed'").fetchone()[0])
+
+
+def revocation_status(root):
+    """Historical revocation view separate from the existing three-field status."""
+    with closing(connect(root)) as db:
+        db.execute("BEGIN")
+        _policy(db)
+        latest = db.execute("SELECT * FROM jobs WHERE state='installed' ORDER BY version DESC LIMIT 1").fetchone()
+        revoked = db.execute("SELECT id FROM revocations ORDER BY id").fetchall()
+        return dict(last_installed=receipt(latest) if latest else None,
+                    revoked=[row["id"].hex() for row in revoked])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("init", "apply", "status", "recover"):
+    for action in ("init", "apply", "status", "recover", "revoke", "revocation-status"):
         command = commands.add_parser(action)
         command.add_argument("root", type=Path)
         if action == "init":
@@ -371,6 +429,9 @@ def main():
         if action == "apply":
             for name in ("manifest", "signatures", "image"):
                 command.add_argument(name, type=Path)
+        if action == "revoke":
+            for name in ("manifest", "revocation_signatures"):
+                command.add_argument(name, type=Path)
     a = parser.parse_args()
     if a.action == "init":
         init(a.root, bytes.fromhex(a.target_hex), bytes.fromhex(a.policy_hex),
@@ -379,8 +440,11 @@ def main():
     elif a.action == "apply":
         result = apply(a.root, bounded(a.manifest, BODY.size), bounded(a.signatures, SIGNATURE_BYTES),
                        bounded(a.image, IMAGE_LIMIT))
+    elif a.action == "revoke":
+        result = revoke(a.root, bounded(a.manifest, BODY.size),
+                        bounded(a.revocation_signatures, SIGNATURE_BYTES))
     else:
-        result = (recover if a.action == "recover" else status)(a.root)
+        result = (recover if a.action == "recover" else revocation_status if a.action == "revocation-status" else status)(a.root)
     print(json.dumps(result))
 
 
