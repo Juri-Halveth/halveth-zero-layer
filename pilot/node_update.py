@@ -1,10 +1,13 @@
 """Install inert node-package images in an operator-owned local release directory."""
 import argparse
+import ctypes
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import sqlite3
+import stat
 import struct
 import subprocess
 import sys
@@ -33,10 +36,42 @@ class Rejected(ValueError):
     pass
 
 
+def _open_input(path, flags):
+    """Open the last component without following a link. Parents must be trusted."""
+    if os.name == "nt":
+        from ctypes import wintypes as w
+        import msvcrt
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        create = kernel.CreateFileW
+        create.argtypes = (w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID, w.DWORD, w.DWORD, w.HANDLE)
+        create.restype = w.HANDLE
+        # GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT.
+        handle = create(os.fsdecode(path), 0x80000000, 1, None, 3, 0x00200000, None)
+        if handle == w.HANDLE(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            get_info = kernel.GetFileInformationByHandleEx
+            get_info.argtypes = (w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD)
+            info = (w.DWORD * 2)()  # FILE_ATTRIBUTE_TAG_INFO
+            if not get_info(handle, 9, info, ctypes.sizeof(info)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            if info[0] & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise OSError("input is a reparse point")
+            return msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY | os.O_NOINHERIT)
+        except BaseException:
+            kernel.CloseHandle(w.HANDLE(handle))
+            raise
+    if not hasattr(os, "O_NOFOLLOW"):
+        raise OSError("safe file opening unavailable")
+    # Do not wait for a writer if the input is a FIFO.
+    return os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY)
+
+
 def bounded(path, limit):
-    if path.is_symlink() or not path.is_file():
-        raise OSError(f"{path.name} must be a regular file, not a link")
-    with path.open("rb") as f:
+    with open(path, "rb", opener=_open_input) as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise OSError(f"{path.name} must be a regular file")
         data = f.read(limit + 1)
     if len(data) > limit:
         raise Rejected(f"{path.name} exceeds local size limit")
@@ -51,32 +86,85 @@ def check_proof(keys, body, proof):
         raise Rejected("dual signature check failed")
 
 
+def _check_policy(target, policy, keys):
+    fields = ((target, 32), (policy, 32), (keys, KEY_BYTES))
+    if any(not isinstance(value, bytes) or len(value) != size for value, size in fields):
+        raise Rejected("invalid station policy parameters")
+
+
+def _policy(db):
+    try:
+        rows = db.execute("SELECT target, policy_id, keys FROM policy LIMIT 2").fetchall()
+    except sqlite3.OperationalError as error:
+        if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_ERROR:
+            raise Rejected("station policy schema missing or invalid") from error
+        raise
+    if len(rows) != 1:
+        raise Rejected("station must have exactly one policy")
+    _check_policy(*rows[0])
+    return rows[0]
+
+
+def _publish_station(stage, root):
+    # A plain POSIX rename can silently replace an existing empty directory.
+    if os.name == "nt":
+        os.rename(stage, root)  # On Windows an existing destination always fails.
+        return
+    libc = ctypes.CDLL(None, use_errno=True)
+    if sys.platform.startswith("linux") and hasattr(libc, "renameat2"):
+        # AT_FDCWD, RENAME_NOREPLACE
+        rc = libc.renameat2(-100, os.fsencode(stage), -100, os.fsencode(root), 1)
+    elif sys.platform == "darwin" and hasattr(libc, "renamex_np"):
+        rc = libc.renamex_np(os.fsencode(stage), os.fsencode(root), 0x04)  # RENAME_EXCL
+    else:
+        raise OSError("atomic no-replace station creation unavailable")
+    if rc != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(root))
+
+
 def init(root, target, policy, keys, *, allow_test_keys=False):
-    if len(target) != 32 or len(policy) != 32 or len(keys) != KEY_BYTES:
-        raise Rejected("invalid policy parameters")
+    _check_policy(target, policy, keys)
     if not allow_test_keys and any(
         hashlib.sha256(key).hexdigest() in FIXTURE_KEY_HASHES
         for key in (keys[:ML_KEY_BYTES], keys[ML_KEY_BYTES:])
     ):
         raise Rejected("public fixture key: use --allow-test-keys only in an isolated demo")
-    root.mkdir(mode=0o700)  # Deliberately refuses existing directories.
-    (root / "packages").mkdir()
-    with closing(sqlite3.connect(root / "state.db")) as db, db:
-        db.executescript("""
-            CREATE TABLE policy(target BLOB NOT NULL, policy_id BLOB NOT NULL, keys BLOB NOT NULL);
-            CREATE TABLE jobs(id BLOB PRIMARY KEY, version BLOB NOT NULL,
+    if "\0" in str(root):
+        raise ValueError("invalid station path")
+    if os.path.lexists(root):
+        raise FileExistsError(f"station path already exists: {root}")
+    stage = Path(tempfile.mkdtemp(prefix=".halveth-init-", dir=root.parent))
+    try:
+        (stage / "packages").mkdir(mode=0o700)
+        with closing(sqlite3.connect(stage / "state.db", isolation_level=None)) as db, locked(db):
+            db.execute("CREATE TABLE policy(target BLOB NOT NULL, policy_id BLOB NOT NULL, keys BLOB NOT NULL)")
+            db.execute("""CREATE TABLE jobs(id BLOB PRIMARY KEY, version BLOB NOT NULL,
                 body BLOB NOT NULL, proof BLOB NOT NULL, image BLOB,
-                state TEXT NOT NULL CHECK(state IN ('accepted','installing','installed')));
-            CREATE UNIQUE INDEX one_pending ON jobs((1)) WHERE state != 'installed';
-        """)
-        db.execute("INSERT INTO policy VALUES(?,?,?)", (target, policy, keys))
+                state TEXT NOT NULL CHECK(state IN ('accepted','installing','installed')))""")
+            db.execute("CREATE UNIQUE INDEX one_pending ON jobs((1)) WHERE state != 'installed'")
+            db.execute("INSERT INTO policy VALUES(?,?,?)", (target, policy, keys))
+            _policy(db)
+        _publish_station(stage, root)
+    except BaseException:
+        # Only the unpublished, private directory from this call is ours.
+        if stage.exists():
+            shutil.rmtree(stage)
+        raise
 
 
 def connect(root):
-    db = sqlite3.connect((root / "state.db").resolve().as_uri() + "?mode=rw",
+    if not (root / "packages").is_dir() or not (root / "state.db").is_file():
+        raise Rejected("station missing or incomplete")
+    db = sqlite3.connect((root / "state.db").absolute().as_uri() + "?mode=rw",
                          uri=True, isolation_level=None, timeout=30)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA synchronous=FULL")
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA synchronous=FULL")
+        _policy(db)
+    except BaseException:
+        db.close()
+        raise
     return db
 
 
@@ -94,7 +182,7 @@ def receipt(row):
 
 
 def validate(db, body, proof, image):
-    policy = db.execute("SELECT * FROM policy").fetchone()
+    policy = _policy(db)
     if len(body) != BODY.size:
         raise Rejected("wrong manifest length")
     target, rule, request, major, minor, patch, digest = BODY.unpack(body)
@@ -123,30 +211,47 @@ def accept(db, body, proof, image):
         return request
 
 
+def _discard_interrupted_write(tmp, image):
+    """Only reclaim a regular, single-link prefix of this pending image."""
+    try:
+        info = tmp.lstat()
+    except FileNotFoundError:
+        return
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or info.st_size > len(image)
+            or not image.startswith(bounded(tmp, len(image)))):
+        raise Rejected("unexpected staging file, operator review required")
+    tmp.unlink()
+
+
 def publish(root, digest, image):
-    # A package file alone is inactive. Readers resolve the version through SQLite.
+    # Called under finish's BEGIN IMMEDIATE. The one pending job owns this
+    # reserved slot even across process loss. Never sweep old tmp* names.
     folder = root / "packages"
     path = folder / digest.hex()
-    if path.exists() or path.is_symlink():
+    tmp = folder / f".halveth-{digest.hex()}.part"
+    _discard_interrupted_write(tmp, image)
+    if os.path.lexists(path):
         # finish compares both existing and newly published files before activation.
         return
-    tmp = None
-    try:
-        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as stream:
-            tmp = Path(stream.name)
-            stream.write(image)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(tmp, path)
-        if os.name == "posix":
-            directory = os.open(folder, os.O_RDONLY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
-    finally:
-        if tmp is not None:
-            tmp.unlink(missing_ok=True)
+    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600)
+    # On error retain the same bounded slot for the next validated retry.
+    # Never unlink a newly created name after a successful replacement.
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(image)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(tmp, path)
+
+
+def _sync_package_directory(folder):
+    if os.name == "posix":
+        directory = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
 
 def finish(root, db, request):
@@ -161,6 +266,10 @@ def finish(root, db, request):
             # Keep the recoverable DB copy until the file itself has been read back.
             if bounded(root / "packages" / digest.hex(), IMAGE_LIMIT) != row["image"]:
                 raise Rejected("stored package differs from approved bytes")
+            # ZL-006: a previous rename may have succeeded before directory fsync
+            # failed. Every pending attempt must sync the directory before commit,
+            # even if publish reused an existing file. Keep the DB copy on error.
+            _sync_package_directory(root / "packages")
             db.execute("UPDATE jobs SET state='installed',image=NULL WHERE id=?", (request,))
         else:
             verify_installed(root, row)
@@ -187,6 +296,7 @@ def recover(root):
 def status(root):
     with closing(connect(root)) as db:
         db.execute("BEGIN")
+        _policy(db)
         active = db.execute("SELECT * FROM jobs WHERE state='installed' ORDER BY version DESC LIMIT 1").fetchone()
         pending = db.execute("SELECT * FROM jobs WHERE state != 'installed'").fetchone()
         if active:
