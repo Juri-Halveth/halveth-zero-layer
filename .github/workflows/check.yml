@@ -54,4 +54,6 @@ jobs:
       - name: Check upstream archive hashes and build the demo publisher
         run: bash research/devnet/prepare.sh "$RUNNER_TEMP/quantus-tools"
       - name: Run the station scenario with loopback only
+        env:
+          DEVNET_ISOLATION: ci-container
         run: bash research/devnet/run.sh "$RUNNER_TEMP/quantus-tools" "$RUNNER_TEMP/devnet-results"

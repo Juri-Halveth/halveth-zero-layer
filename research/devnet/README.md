@@ -13,6 +13,13 @@ publishes an ASCII reference to the certificate via `System.remark_with_event`.
 The chain orders that reference. Both station directories read the same local
 catalog of complete, independently verifiable certificates.
 
+The hosted Linux CI job explicitly selects Docker with networking disabled.
+It imports an empty local filesystem layout and mounts the runner tools and
+scenario read-only. The process runs as the runner user with all capabilities
+dropped, a temporary home and a writable evidence directory. Both launchers
+check for loopback as the sole interface before starting the same scenario.
+Local runs use Bubblewrap. Isolation failures stop the test.
+
 ## Requirements
 
 Use a disposable Linux x86-64 environment with a native Linux filesystem,
