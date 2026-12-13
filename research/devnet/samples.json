@@ -1,0 +1,817 @@
+{
+  "schema": "halveth-v2-release-measurements-v1",
+  "date": "2026-12-12",
+  "base": "45fd1710c62d287b084dc8d357644594c63e6cc8",
+  "git_blob_sha256": {
+    "pilot/quantus_floor.py": "2a119a5b98382ca59e747a39bfd76127908bbf7d0aa0457482ede2c93fe958bb",
+    "pilot/node_update.py": "bede9b70d5bb2f05d4ab0ae5dc903889ff40376a38da9fae493bb0b464211220",
+    "research/zl004_devchain_integration.py": "cca2dc42f374cd7c550358d59aa4dd35b4697bd3c6000276834a2738dfe67d02"
+  },
+  "scope": "Ubuntu 26.04, WSL2 x86_64, Python 3.14.4, isolated single node, direct observer HTTP only. Shared host under concurrent build load. Counts exclude CLI traffic.",
+  "devnet": {
+    "genesis": "0xf4fb8ac3b04539983545f3fa7ca6ead1dd22093b6b9b0506ea3bfd25f3894cc3",
+    "inclusion_number": 12,
+    "inclusion_hash": "0xa29092b1549c99ff5dd67d47d35ca7698191c31345a0b2c08ab51942aa1030a5",
+    "finalized_head_number": 63,
+    "finalized_head_hash": "0x18ad603544df4266140e7411e2fd73b1922216113950c4148219258fff55e2a0",
+    "certificate_sha512": "dbc8ab1b55945fc07f6de63b56b8d362683fcf437426325e739fe1f19ab018158ce3a05abc49444c6eb2e242fe74edcd74180b994d01ba983890b592ecda8ada",
+    "remark_event_hash": "0x5e08a05f65270a5b74ad7c6c5d948e50c40be54c041a239a2b50f13bcaa4dd42",
+    "publisher_sha256": "ff76ec7111507811b0249512a0c63f3f865629a60da8982d7cbf8cc73ebbc9fa"
+  },
+  "observations": [
+    {
+      "event": "pc_initial",
+      "result": "installed",
+      "version": "1.0.0"
+    },
+    {
+      "event": "pi_initial",
+      "result": "installed",
+      "version": "1.0.0"
+    },
+    {
+      "event": "pending_before_publication"
+    },
+    {
+      "event": "published"
+    },
+    {
+      "block": 12,
+      "event": "included"
+    },
+    {
+      "event": "unfinalized_hold",
+      "reason": "issuer publication is not finalised",
+      "result": "HOLD"
+    },
+    {
+      "block": 12,
+      "event": "finalized",
+      "finalized": 38
+    },
+    {
+      "event": "trusted_view"
+    },
+    {
+      "event": "pc_old_rejected",
+      "reason": "package version below finalised HALVETH minimum",
+      "result": "HOLD"
+    },
+    {
+      "event": "pi_old_rejected",
+      "reason": "package version below finalised HALVETH minimum",
+      "result": "HOLD"
+    },
+    {
+      "event": "pc_new_installed",
+      "result": "installed",
+      "version": "1.0.1"
+    },
+    {
+      "event": "pi_new_installed",
+      "result": "installed",
+      "version": "1.0.1"
+    },
+    {
+      "event": "reset_old_rejected",
+      "reason": "package version below finalised HALVETH minimum",
+      "result": "HOLD"
+    },
+    {
+      "event": "open_old_finish_rejected",
+      "reason": "package version below finalised HALVETH minimum",
+      "result": "HOLD"
+    },
+    {
+      "event": "revoked_open_rejected",
+      "reason": "revoked request cannot be installed"
+    },
+    {
+      "event": "offline_new_hold",
+      "reason": "Quantus RPC unavailable",
+      "result": "HOLD"
+    }
+  ],
+  "live_samples": [
+    {
+      "best": 1,
+      "calls": {
+        "chain_getBlockHash": 3,
+        "chain_getFinalizedHead": 1,
+        "chain_getHeader": 8,
+        "state_getRuntimeVersion": 1,
+        "state_getStorage": 1,
+        "system_chain": 1,
+        "system_health": 1
+      },
+      "direct_http": 16,
+      "finalized": 0,
+      "index": 0,
+      "minimum": [
+        0,
+        0,
+        0
+      ],
+      "phase": "before",
+      "polls": 5,
+      "prefix_ns": {
+        "1": 2770578
+      },
+      "scan_to_last_storage_ns": 2770578,
+      "schema": "halveth-observe-timing-v1",
+      "sequence": 0,
+      "total_ns": 2611186063,
+      "utc": "2026-12-12T16:57:02.345166+00:00"
+    },
+    {
+      "best": 2,
+      "calls": {
+        "chain_getBlockHash": 4,
+        "chain_getFinalizedHead": 1,
+        "chain_getHeader": 6,
+        "state_getRuntimeVersion": 2,
+        "state_getStorage": 2,
+        "system_chain": 1,
+        "system_health": 1
+      },
+      "direct_http": 17,
+      "finalized": 0,
+      "index": 1,
+      "minimum": [
+        0,
+        0,
+        0
+      ],
+      "phase": "before",
+      "polls": 2,
+      "prefix_ns": {
+        "1": 3410663,
+        "2": 34004791
+      },
+      "scan_to_last_storage_ns": 34004791,
+      "schema": "halveth-observe-timing-v1",
+      "sequence": 0,
+      "total_ns": 1047059339,
+      "utc": "2026-12-12T16:57:04.956881+00:00"
+    },
+    {
+      "best": 3,
+      "calls": {
+        "chain_getBlockHash": 5,
+        "chain_getFinalizedHead": 1,
+        "chain_getHeader": 6,
+        "state_getRuntimeVersion": 3,
+        "state_getStorage": 3,
+        "system_chain": 1,
+        "system_health": 1
+      },
+      "direct_http": 20,
+      "finalized": 0,
+      "index": 2,
+      "minimum": [
+        0,
+        0,
+        0
+      ],
+      "phase": "before",
+      "polls": 1,
+      "prefix_ns": {
+        "1": 2697532,
+        "2": 33170609
+      },
+      "scan_to_last_storage_ns": 35305046,
+      "schema": "halveth-observe-timing-v1",
+      "sequence": 0,
+      "total_ns": 544368545,
+      "utc": "2026-12-12T16:57:06.004179+00:00"
+    },
+    {
+      "best": 312,
+      "calls": {
+        "chain_getBlockHash": 314,
+        "chain_getFinalizedHead": 1,
+        "chain_getHeader": 316,
+        "state_getRuntimeVersion": 312,
+        "state_getStorage": 312,
+        "system_chain": 1,
+        "system_health": 1
+      },
+      "direct_http": 1257,
+      "finalized": 63,
+      "index": 0,
+      "minimum": [
+        1,
+        0,
+        1
+      ],
+      "phase": "after",
+      "polls": 2,
+      "prefix_ns": {
+        "1": 3187049,
+        "2": 26227988,
+        "4": 31467885,
+        "8": 41122169,
+        "16": 78747374,
+        "32": 117847306,
+        "64": 193423549,
+        "128": 333036399,
+        "256": 601551341
+      },
+      "scan_to_last_storage_ns": 715922932,
+      "schema": "halveth-observe-timing-v1",
+      "sequence": 1,
+      "total_ns": 1744265970,
+      "utc": "2026-12-12T17:03:11.348855+00:00"
+    },
+    {
+      "best": 314,
+      "calls": {
+        "chain_getBlockHash": 316,
+        "chain_getFinalizedHead": 1,
+        "chain_getHeader": 318,
+        "state_getRuntimeVersion": 314,
+        "state_getStorage": 314,
+        "system_chain": 1,
+        "system_health": 1
+      },
+      "direct_http": 1265,
+      "finalized": 63,
+      "index": 1,
+      "minimum": [
+        1,
+        0,
+        1
+      ],
+      "phase": "after",
+      "polls": 2,
+      "prefix_ns": {
+        "1": 5085339,
+        "2": 33183705,
+        "4": 41112536,
+        "8": 51798921,
+        "16": 102318210,
+        "32": 142456473,
+        "64": 240653829,
+        "128": 533261724,
+        "256": 835193137
+      },
+      "scan_to_last_storage_ns": 977664084,
+      "schema": "halveth-observe-timing-v1",
+      "sequence": 1,
+      "total_ns": 2000153814,
+      "utc": "2026-12-12T17:03:13.093376+00:00"
+    },
+    {
+      "best": 317,
+      "calls": {
+        "chain_getBlockHash": 319,
+        "chain_getFinalizedHead": 1,
+        "chain_getHeader": 320,
+        "state_getRuntimeVersion": 317,
+        "state_getStorage": 317,
+        "system_chain": 1,
+        "system_health": 1
+      },
+      "direct_http": 1276,
+      "finalized": 63,
+      "index": 2,
+      "minimum": [
+        1,
+        0,
+        1
+      ],
+      "phase": "after",
+      "polls": 1,
+      "prefix_ns": {
+        "1": 3475909,
+        "2": 26920248,
+        "4": 31415077,
+        "8": 40533176,
+        "16": 78046959,
+        "32": 119861327,
+        "64": 188079546,
+        "128": 331321394,
+        "256": 683061291
+      },
+      "scan_to_last_storage_ns": 827107270,
+      "schema": "halveth-observe-timing-v1",
+      "sequence": 1,
+      "total_ns": 1344849360,
+      "utc": "2026-12-12T17:03:15.093781+00:00"
+    }
+  ],
+  "cost_model": {
+    "schema": "halveth-observe-count-v1",
+    "transport": "in-process empty journal",
+    "network_calls": 0,
+    "samples": [
+      {
+        "blocks": 100,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 102,
+          "chain_getHeader": 103,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 100,
+          "state_getStorage": 100
+        },
+        "calls": 408,
+        "elapsed_ns": 549601
+      },
+      {
+        "blocks": 100,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 102,
+          "chain_getHeader": 103,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 100,
+          "state_getStorage": 100
+        },
+        "calls": 408,
+        "elapsed_ns": 387343
+      },
+      {
+        "blocks": 100,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 102,
+          "chain_getHeader": 103,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 100,
+          "state_getStorage": 100
+        },
+        "calls": 408,
+        "elapsed_ns": 286780
+      },
+      {
+        "blocks": 1000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 1002,
+          "chain_getHeader": 1003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 1000,
+          "state_getStorage": 1000
+        },
+        "calls": 4008,
+        "elapsed_ns": 2705143
+      },
+      {
+        "blocks": 1000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 1002,
+          "chain_getHeader": 1003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 1000,
+          "state_getStorage": 1000
+        },
+        "calls": 4008,
+        "elapsed_ns": 3220447
+      },
+      {
+        "blocks": 1000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 1002,
+          "chain_getHeader": 1003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 1000,
+          "state_getStorage": 1000
+        },
+        "calls": 4008,
+        "elapsed_ns": 3500364
+      },
+      {
+        "blocks": 10000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 10002,
+          "chain_getHeader": 10003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 10000,
+          "state_getStorage": 10000
+        },
+        "calls": 40008,
+        "elapsed_ns": 28811114
+      },
+      {
+        "blocks": 10000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 10002,
+          "chain_getHeader": 10003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 10000,
+          "state_getStorage": 10000
+        },
+        "calls": 40008,
+        "elapsed_ns": 24462970
+      },
+      {
+        "blocks": 10000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 10002,
+          "chain_getHeader": 10003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 10000,
+          "state_getStorage": 10000
+        },
+        "calls": 40008,
+        "elapsed_ns": 26753900
+      },
+      {
+        "blocks": 100000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 100002,
+          "chain_getHeader": 100003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 100000,
+          "state_getStorage": 100000
+        },
+        "calls": 400008,
+        "elapsed_ns": 246248466
+      },
+      {
+        "blocks": 100000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 100002,
+          "chain_getHeader": 100003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 100000,
+          "state_getStorage": 100000
+        },
+        "calls": 400008,
+        "elapsed_ns": 267163527
+      },
+      {
+        "blocks": 100000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 100002,
+          "chain_getHeader": 100003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 100000,
+          "state_getStorage": 100000
+        },
+        "calls": 400008,
+        "elapsed_ns": 283204457
+      },
+      {
+        "blocks": 600000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 600002,
+          "chain_getHeader": 600003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 600000,
+          "state_getStorage": 600000
+        },
+        "calls": 2400008,
+        "elapsed_ns": 1611830517
+      },
+      {
+        "blocks": 600000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 600002,
+          "chain_getHeader": 600003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 600000,
+          "state_getStorage": 600000
+        },
+        "calls": 2400008,
+        "elapsed_ns": 1588800805
+      },
+      {
+        "blocks": 600000,
+        "method_counts": {
+          "system_chain": 1,
+          "system_health": 1,
+          "chain_getBlockHash": 600002,
+          "chain_getHeader": 600003,
+          "chain_getFinalizedHead": 1,
+          "state_getRuntimeVersion": 600000,
+          "state_getStorage": 600000
+        },
+        "calls": 2400008,
+        "elapsed_ns": 1637481963
+      }
+    ]
+  },
+  "rebuilt_publisher_run": {
+    "devnet": {
+      "genesis": "0xf4fb8ac3b04539983545f3fa7ca6ead1dd22093b6b9b0506ea3bfd25f3894cc3",
+      "inclusion_number": 16,
+      "inclusion_hash": "0x5e3cd59b4df1ddeaeebb18a3a15cee9b2f231369578d52acf5c302bcf4c602b1",
+      "finalized_head_number": 28,
+      "finalized_head_hash": "0xcc5c7caafe6faa07d5cc0fe226963aa91c34f93a460fb7f1a8d389145462d077",
+      "certificate_sha512": "dbc8ab1b55945fc07f6de63b56b8d362683fcf437426325e739fe1f19ab018158ce3a05abc49444c6eb2e242fe74edcd74180b994d01ba983890b592ecda8ada",
+      "remark_event_hash": "0x5e08a05f65270a5b74ad7c6c5d948e50c40be54c041a239a2b50f13bcaa4dd42",
+      "publisher_sha256": "13b9e93191b191984f2efe17aecd92636a98b93af0e65c0a440433a8969d85a0"
+    },
+    "observations": [
+      {
+        "event": "pc_initial",
+        "result": "installed",
+        "version": "1.0.0"
+      },
+      {
+        "event": "pi_initial",
+        "result": "installed",
+        "version": "1.0.0"
+      },
+      {
+        "event": "pending_before_publication"
+      },
+      {
+        "event": "published"
+      },
+      {
+        "block": 16,
+        "event": "included"
+      },
+      {
+        "event": "unfinalized_hold",
+        "reason": "issuer publication is not finalised",
+        "result": "HOLD"
+      },
+      {
+        "block": 16,
+        "event": "finalized",
+        "finalized": 28
+      },
+      {
+        "event": "trusted_view"
+      },
+      {
+        "event": "pc_old_rejected",
+        "reason": "package version below finalised HALVETH minimum",
+        "result": "HOLD"
+      },
+      {
+        "event": "pi_old_rejected",
+        "reason": "package version below finalised HALVETH minimum",
+        "result": "HOLD"
+      },
+      {
+        "event": "pc_new_installed",
+        "result": "installed",
+        "version": "1.0.1"
+      },
+      {
+        "event": "pi_new_installed",
+        "result": "installed",
+        "version": "1.0.1"
+      },
+      {
+        "event": "reset_old_rejected",
+        "reason": "package version below finalised HALVETH minimum",
+        "result": "HOLD"
+      },
+      {
+        "event": "open_old_finish_rejected",
+        "reason": "package version below finalised HALVETH minimum",
+        "result": "HOLD"
+      },
+      {
+        "event": "revoked_open_rejected",
+        "reason": "revoked request cannot be installed"
+      },
+      {
+        "event": "offline_new_hold",
+        "reason": "Quantus RPC unavailable",
+        "result": "HOLD"
+      }
+    ],
+    "live_samples": [
+      {
+        "best": 3,
+        "calls": {
+          "chain_getBlockHash": 5,
+          "chain_getFinalizedHead": 1,
+          "chain_getHeader": 7,
+          "state_getRuntimeVersion": 3,
+          "state_getStorage": 3,
+          "system_chain": 1,
+          "system_health": 1
+        },
+        "direct_http": 21,
+        "finalized": 0,
+        "index": 0,
+        "minimum": [
+          0,
+          0,
+          0
+        ],
+        "phase": "before",
+        "polls": 2,
+        "prefix_ns": {
+          "1": 2245615,
+          "2": 21486426
+        },
+        "scan_to_last_storage_ns": 23551592,
+        "schema": "halveth-observe-timing-v1",
+        "sequence": 0,
+        "total_ns": 1041076385,
+        "utc": "2026-12-12T17:07:08.515501+00:00"
+      },
+      {
+        "best": 4,
+        "calls": {
+          "chain_getBlockHash": 6,
+          "chain_getFinalizedHead": 1,
+          "chain_getHeader": 9,
+          "state_getRuntimeVersion": 4,
+          "state_getStorage": 4,
+          "system_chain": 1,
+          "system_health": 1
+        },
+        "direct_http": 26,
+        "finalized": 0,
+        "index": 1,
+        "minimum": [
+          0,
+          0,
+          0
+        ],
+        "phase": "before",
+        "polls": 3,
+        "prefix_ns": {
+          "1": 1666235,
+          "2": 19988898,
+          "4": 23352575
+        },
+        "scan_to_last_storage_ns": 23352575,
+        "schema": "halveth-observe-timing-v1",
+        "sequence": 0,
+        "total_ns": 1531329242,
+        "utc": "2026-12-12T17:07:09.557452+00:00"
+      },
+      {
+        "best": 5,
+        "calls": {
+          "chain_getBlockHash": 7,
+          "chain_getFinalizedHead": 1,
+          "chain_getHeader": 8,
+          "state_getRuntimeVersion": 5,
+          "state_getStorage": 5,
+          "system_chain": 1,
+          "system_health": 1
+        },
+        "direct_http": 28,
+        "finalized": 0,
+        "index": 2,
+        "minimum": [
+          0,
+          0,
+          0
+        ],
+        "phase": "before",
+        "polls": 1,
+        "prefix_ns": {
+          "1": 2203641,
+          "2": 19655454,
+          "4": 22467569
+        },
+        "scan_to_last_storage_ns": 23966585,
+        "schema": "halveth-observe-timing-v1",
+        "sequence": 0,
+        "total_ns": 528232419,
+        "utc": "2026-12-12T17:07:11.089829+00:00"
+      },
+      {
+        "best": 347,
+        "calls": {
+          "chain_getBlockHash": 349,
+          "chain_getFinalizedHead": 1,
+          "chain_getHeader": 351,
+          "state_getRuntimeVersion": 347,
+          "state_getStorage": 347,
+          "system_chain": 1,
+          "system_health": 1
+        },
+        "direct_http": 1397,
+        "finalized": 28,
+        "index": 0,
+        "minimum": [
+          1,
+          0,
+          1
+        ],
+        "phase": "after",
+        "polls": 2,
+        "prefix_ns": {
+          "1": 2238104,
+          "2": 19663761,
+          "4": 23417776,
+          "8": 30486767,
+          "16": 45431807,
+          "32": 87447542,
+          "64": 142690625,
+          "128": 255753877,
+          "256": 489691359
+        },
+        "scan_to_last_storage_ns": 661750971,
+        "schema": "halveth-observe-timing-v1",
+        "sequence": 1,
+        "total_ns": 1684391697,
+        "utc": "2026-12-12T17:13:02.463098+00:00"
+      },
+      {
+        "best": 348,
+        "calls": {
+          "chain_getBlockHash": 350,
+          "chain_getFinalizedHead": 1,
+          "chain_getHeader": 354,
+          "state_getRuntimeVersion": 348,
+          "state_getStorage": 348,
+          "system_chain": 1,
+          "system_health": 1
+        },
+        "direct_http": 1403,
+        "finalized": 28,
+        "index": 1,
+        "minimum": [
+          1,
+          0,
+          1
+        ],
+        "phase": "after",
+        "polls": 4,
+        "prefix_ns": {
+          "1": 2899684,
+          "2": 24440298,
+          "4": 29015652,
+          "8": 36955263,
+          "16": 53418995,
+          "32": 111631952,
+          "64": 179304767,
+          "128": 305673840,
+          "256": 542420398
+        },
+        "scan_to_last_storage_ns": 746470022,
+        "schema": "halveth-observe-timing-v1",
+        "sequence": 1,
+        "total_ns": 2766273086,
+        "utc": "2026-12-12T17:13:04.148693+00:00"
+      },
+      {
+        "best": 350,
+        "calls": {
+          "chain_getBlockHash": 352,
+          "chain_getFinalizedHead": 1,
+          "chain_getHeader": 357,
+          "state_getRuntimeVersion": 350,
+          "state_getStorage": 350,
+          "system_chain": 1,
+          "system_health": 1
+        },
+        "direct_http": 1412,
+        "finalized": 59,
+        "index": 2,
+        "minimum": [
+          1,
+          0,
+          1
+        ],
+        "phase": "after",
+        "polls": 5,
+        "prefix_ns": {
+          "1": 2322434,
+          "2": 21395948,
+          "4": 24877307,
+          "8": 31342706,
+          "16": 44557063,
+          "32": 86915077,
+          "64": 140360501,
+          "128": 247995215,
+          "256": 464780444
+        },
+        "scan_to_last_storage_ns": 624040965,
+        "schema": "halveth-observe-timing-v1",
+        "sequence": 1,
+        "total_ns": 3141391014,
+        "utc": "2026-12-12T17:13:06.915724+00:00"
+      }
+    ]
+  }
+}

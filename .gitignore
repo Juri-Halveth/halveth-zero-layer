@@ -2,6 +2,8 @@
 __pycache__/
 state.db
 state.db-*
+state-v2.db
+state-v2.db-*
 **/packages/
 /demo-station/
 quantus-node-*.tar.gz

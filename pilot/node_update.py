@@ -15,7 +15,10 @@ import tempfile
 from contextlib import closing, contextmanager
 
 
-BODY = struct.Struct(">32s32s16sIII32s")
+BODY = struct.Struct(">32s32s16sIII64s64s")
+DATABASE = "state-v2.db"
+# Database layout revision, not the signed wire protocol version.
+STORAGE_VERSION = 4
 ML_KEY_BYTES = 2592
 KEY_BYTES = ML_KEY_BYTES + 64
 # SHA-256 of each public key from update_fixture, including both alternate fixtures.
@@ -30,6 +33,7 @@ SIGNATURE_BYTES = 4627 + 29792
 IMAGE_LIMIT = 64 * 1024 * 1024  # Local fixture profile
 PROJECT = Path(__file__).resolve().parents[1]
 VERIFY = PROJECT / "target/release" / ("verify_update.exe" if os.name == "nt" else "verify_update")
+VERIFY_REVOKE = PROJECT / "target/release" / ("verify_revocation.exe" if os.name == "nt" else "verify_revocation")
 
 
 class Rejected(ValueError):
@@ -86,6 +90,15 @@ def check_proof(keys, body, proof):
         raise Rejected("dual signature check failed")
 
 
+def check_revocation(keys, body, proof):
+    if len(keys) != KEY_BYTES or len(body) != BODY.size or len(proof) != SIGNATURE_BYTES:
+        raise Rejected("wrong revocation key, manifest or signature length")
+    result = subprocess.run([VERIFY_REVOKE], input=keys + body + proof,
+                            capture_output=True, timeout=30)
+    if result.returncode:
+        raise Rejected("dual revocation signature check failed")
+
+
 def _check_policy(target, policy, keys):
     fields = ((target, 32), (policy, 32), (keys, KEY_BYTES))
     if any(not isinstance(value, bytes) or len(value) != size for value, size in fields):
@@ -93,6 +106,8 @@ def _check_policy(target, policy, keys):
 
 
 def _policy(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] != STORAGE_VERSION:
+        raise Rejected("v2 request-addressed storage profile required; no automatic migration")
     try:
         rows = db.execute("SELECT target, policy_id, keys FROM policy LIMIT 2").fetchall()
     except sqlite3.OperationalError as error:
@@ -105,8 +120,8 @@ def _policy(db):
     return rows[0]
 
 
-def _publish_station(stage, root):
-    # A plain POSIX rename can silently replace an existing empty directory.
+def _rename_noreplace(stage, root):
+    # A plain POSIX rename can replace a file or an empty directory.
     if os.name == "nt":
         os.rename(stage, root)  # On Windows an existing destination always fails.
         return
@@ -117,10 +132,14 @@ def _publish_station(stage, root):
     elif sys.platform == "darwin" and hasattr(libc, "renamex_np"):
         rc = libc.renamex_np(os.fsencode(stage), os.fsencode(root), 0x04)  # RENAME_EXCL
     else:
-        raise OSError("atomic no-replace station creation unavailable")
+        raise OSError("atomic no-replace publication unavailable")
     if rc != 0:
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), str(root))
+
+
+def _publish_station(stage, root):
+    _rename_noreplace(stage, root)
 
 
 def init(root, target, policy, keys, *, allow_test_keys=False):
@@ -137,12 +156,16 @@ def init(root, target, policy, keys, *, allow_test_keys=False):
     stage = Path(tempfile.mkdtemp(prefix=".halveth-init-", dir=root.parent))
     try:
         (stage / "packages").mkdir(mode=0o700)
-        with closing(sqlite3.connect(stage / "state.db", isolation_level=None)) as db, locked(db):
+        with closing(sqlite3.connect(stage / DATABASE, isolation_level=None)) as db, locked(db):
+            db.execute(f"PRAGMA user_version={STORAGE_VERSION}")
             db.execute("CREATE TABLE policy(target BLOB NOT NULL, policy_id BLOB NOT NULL, keys BLOB NOT NULL)")
             db.execute("""CREATE TABLE jobs(id BLOB PRIMARY KEY, version BLOB NOT NULL,
                 body BLOB NOT NULL, proof BLOB NOT NULL, image BLOB,
-                state TEXT NOT NULL CHECK(state IN ('accepted','installing','installed')))""")
-            db.execute("CREATE UNIQUE INDEX one_pending ON jobs((1)) WHERE state != 'installed'")
+                state TEXT NOT NULL CHECK(state IN ('accepted','installing','installed','revoked')))""")
+            db.execute("CREATE UNIQUE INDEX one_pending ON jobs((1)) WHERE state IN ('accepted','installing')")
+            db.execute("""CREATE TABLE revocations(id BLOB PRIMARY KEY NOT NULL,
+                body BLOB NOT NULL, proof BLOB NOT NULL,
+                CHECK(length(id)=16), CHECK(length(body)=220), CHECK(length(proof)=34419))""")
             db.execute("INSERT INTO policy VALUES(?,?,?)", (target, policy, keys))
             _policy(db)
         _publish_station(stage, root)
@@ -154,9 +177,11 @@ def init(root, target, policy, keys, *, allow_test_keys=False):
 
 
 def connect(root):
-    if not (root / "packages").is_dir() or not (root / "state.db").is_file():
+    if os.path.lexists(root / "state.db"):
+        raise Rejected("legacy station cannot be opened as v2")
+    if not (root / "packages").is_dir() or not (root / DATABASE).is_file():
         raise Rejected("station missing or incomplete")
-    db = sqlite3.connect((root / "state.db").absolute().as_uri() + "?mode=rw",
+    db = sqlite3.connect((root / DATABASE).absolute().as_uri() + "?mode=rw",
                          uri=True, isolation_level=None, timeout=30)
     try:
         db.row_factory = sqlite3.Row
@@ -175,37 +200,82 @@ def locked(db):
         yield
 
 
+def artifact_hashes(image):
+    """Both full digests over the same immutable bytes, in wire order."""
+    return hashlib.sha512(image).digest(), hashlib.sha3_512(image).digest()
+
+
+def package_id(request):
+    # Injective encoding of the signed 16-byte request, not an artifact hash.
+    if not isinstance(request, bytes) or len(request) != 16:
+        raise Rejected("invalid request ID for package address")
+    return "req-" + request.hex()
+
+
+def _package_paths(root, request):
+    folder = root / "packages"
+    address = package_id(request)
+    return folder / address, folder / f".halveth-{address}.part"
+
+
+def _require_unused_path(path):
+    # Fail closed on all occupied final components, including dangling links.
+    # Do not silently adopt even byte-identical files for an unaccepted request.
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return
+    raise Rejected("request package or staging path already occupied; operator review required")
+
+
 def receipt(row):
-    _, _, request, major, minor, patch, digest = BODY.unpack(row["body"])
+    _, _, request, major, minor, patch, sha2, sha3 = BODY.unpack(row["body"])
+    if row["id"] != request:
+        raise Rejected("stored request ID differs from manifest")
     return dict(request=request.hex(), version=f"{major}.{minor}.{patch}",
-                sha256=digest.hex(), state=row["state"])
+                profile="v2", sha512=sha2.hex(), sha3_512=sha3.hex(),
+                package_id=package_id(request), state=row["state"])
 
 
 def validate(db, body, proof, image):
     policy = _policy(db)
     if len(body) != BODY.size:
         raise Rejected("wrong manifest length")
-    target, rule, request, major, minor, patch, digest = BODY.unpack(body)
+    target, rule, request, major, minor, patch, sha2, sha3 = BODY.unpack(body)
     if target != policy["target"] or rule != policy["policy_id"]:
         raise Rejected("different target or policy")
-    if not image or len(image) > IMAGE_LIMIT or hashlib.sha256(image).digest() != digest:
+    if (not isinstance(image, bytes) or not image or len(image) > IMAGE_LIMIT
+            or artifact_hashes(image) != (sha2, sha3)):
         raise Rejected("package bytes differ or size invalid")
     check_proof(policy["keys"], body, proof)
     return request, struct.pack(">III", major, minor, patch)
 
 
-def accept(db, body, proof, image):
+def accept(root, db, body, proof, image, *, gate=None):
+    if os.path.lexists(root / "chain-policy.json") and gate is None:
+        raise Rejected("chain-bound station requires a verified current chain gate")
     with locked(db):
         request, version = validate(db, body, proof, image)
+        if gate is not None:
+            gate(body)
+        revoked = db.execute("SELECT body FROM revocations WHERE id=?", (request,)).fetchone()
+        if revoked:
+            if revoked["body"] != body:
+                raise Rejected("request ID reserved by another revoked manifest")
+            raise Rejected("revoked request cannot be retried")
         previous = db.execute("SELECT body FROM jobs WHERE id=?", (request,)).fetchone()
         if previous:
             if previous["body"] != body:
                 raise Rejected("request ID already bound to another manifest")
             return request
-        if db.execute("SELECT 1 FROM jobs WHERE state != 'installed'").fetchone():
+        if db.execute("SELECT 1 FROM jobs WHERE state IN ('accepted','installing')").fetchone():
             raise Rejected("another accepted request requires recovery")
         if db.execute("SELECT 1 FROM jobs WHERE version >= ?", (version,)).fetchone():
             raise Rejected("version must increase")
+        # No job owns these paths yet. Refuse conflicts BEFORE persisting a
+        # pending request, so unrelated future requests can still be accepted.
+        for path in _package_paths(root, request):
+            _require_unused_path(path)
         db.execute("INSERT INTO jobs VALUES(?,?,?,?,?, 'accepted')",
                    (request, version, body, proof, image))
         return request
@@ -225,12 +295,10 @@ def _discard_interrupted_write(tmp, image):
     tmp.unlink()
 
 
-def publish(root, digest, image):
+def publish(root, request, image):
     # Called under finish's BEGIN IMMEDIATE. The one pending job owns this
     # reserved slot even across process loss. Never sweep old tmp* names.
-    folder = root / "packages"
-    path = folder / digest.hex()
-    tmp = folder / f".halveth-{digest.hex()}.part"
+    path, tmp = _package_paths(root, request)
     _discard_interrupted_write(tmp, image)
     if os.path.lexists(path):
         # finish compares both existing and newly published files before activation.
@@ -242,7 +310,7 @@ def publish(root, digest, image):
         stream.write(image)
         stream.flush()
         os.fsync(stream.fileno())
-    os.replace(tmp, path)
+    _rename_noreplace(tmp, path)
 
 
 def _sync_package_directory(folder):
@@ -254,17 +322,31 @@ def _sync_package_directory(folder):
             os.close(directory)
 
 
-def finish(root, db, request):
+def finish(root, db, request, *, gate=None):
+    if os.path.lexists(root / "chain-policy.json") and gate is None:
+        raise Rejected("chain-bound station requires a verified current chain gate")
     with locked(db):
+        if db.execute("SELECT 1 FROM revocations WHERE id=?", (request,)).fetchone():
+            raise Rejected("revoked request cannot be installed")
+        row = db.execute("SELECT body FROM jobs WHERE id=?", (request,)).fetchone()
+        if row is None:
+            raise Rejected("request missing at finish")
+        if gate is not None:
+            gate(row["body"])
         db.execute("UPDATE jobs SET state='installing' WHERE id=? AND state='accepted'", (request,))
     with locked(db):
+        if db.execute("SELECT 1 FROM revocations WHERE id=?", (request,)).fetchone():
+            raise Rejected("revoked request cannot be installed")
         row = db.execute("SELECT * FROM jobs WHERE id=?", (request,)).fetchone()
+        if gate is not None:
+            gate(row["body"])
         if row["state"] != "installed":
-            validate(db, row["body"], row["proof"], row["image"])
-            digest = BODY.unpack(row["body"])[-1]
-            publish(root, digest, row["image"])
+            validated_request, version = validate(db, row["body"], row["proof"], row["image"])
+            if validated_request != request or version != row["version"]:
+                raise Rejected("stored request ID or version differs from manifest")
+            publish(root, request, row["image"])
             # Keep the recoverable DB copy until the file itself has been read back.
-            if bounded(root / "packages" / digest.hex(), IMAGE_LIMIT) != row["image"]:
+            if bounded(_package_paths(root, request)[0], IMAGE_LIMIT) != row["image"]:
                 raise Rejected("stored package differs from approved bytes")
             # ZL-006: a previous rename may have succeeded before directory fsync
             # failed. Every pending attempt must sync the directory before commit,
@@ -277,20 +359,51 @@ def finish(root, db, request):
 
 
 def verify_installed(root, row):
-    digest = BODY.unpack(row["body"])[-1]
-    if hashlib.sha256(bounded(root / "packages" / digest.hex(), IMAGE_LIMIT)).digest() != digest:
+    fields = BODY.unpack(row["body"])
+    request, digests = fields[2], fields[-2:]
+    if row["id"] != request:
+        raise Rejected("stored request ID differs from manifest")
+    image = bounded(_package_paths(root, request)[0], IMAGE_LIMIT)
+    if artifact_hashes(image) != digests:
         raise Rejected("installed package digest differs")
 
 
-def apply(root, body, proof, image):
+def apply(root, body, proof, image, *, gate=None):
+    if os.path.lexists(root / "chain-policy.json") and gate is None:
+        raise Rejected("chain-bound station requires a verified current chain gate")
     with closing(connect(root)) as db:
-        return finish(root, db, accept(db, body, proof, image))
+        return finish(root, db, accept(root, db, body, proof, image, gate=gate), gate=gate)
 
 
-def recover(root):
+def recover(root, *, gate=None):
+    if os.path.lexists(root / "chain-policy.json") and gate is None:
+        raise Rejected("chain-bound station requires a verified current chain gate")
     with closing(connect(root)) as db:
-        row = db.execute("SELECT id FROM jobs WHERE state != 'installed'").fetchone()
-        return finish(root, db, row["id"]) if row else status(root)
+        row = db.execute("SELECT id FROM jobs WHERE state IN ('accepted','installing')").fetchone()
+        return finish(root, db, row["id"], gate=gate) if row else status(root)
+
+
+def revoke(root, body, proof):
+    """Record an irreversible decision for exactly this signed update body."""
+    with closing(connect(root)) as db, locked(db):
+        policy = _policy(db)
+        if len(body) != BODY.size:
+            raise Rejected("wrong revocation manifest length")
+        target, rule, request, *_ = BODY.unpack(body)
+        if target != policy["target"] or rule != policy["policy_id"]:
+            raise Rejected("different target or policy")
+        check_revocation(policy["keys"], body, proof)
+        previous = db.execute("SELECT body FROM revocations WHERE id=?", (request,)).fetchone()
+        if previous and previous["body"] != body:
+            raise Rejected("request ID already revoked for another manifest")
+        job = db.execute("SELECT body, state FROM jobs WHERE id=?", (request,)).fetchone()
+        if job and job["body"] != body:
+            raise Rejected("request ID already bound to another manifest")
+        if not previous:
+            db.execute("INSERT INTO revocations VALUES(?,?,?)", (request, body, proof))
+        if job and job["state"] in ("accepted", "installing"):
+            db.execute("UPDATE jobs SET state='revoked' WHERE id=?", (request,))
+        return dict(request=request.hex(), decision="revoked", historical_state=job["state"] if job else None)
 
 
 def status(root):
@@ -298,17 +411,30 @@ def status(root):
         db.execute("BEGIN")
         _policy(db)
         active = db.execute("SELECT * FROM jobs WHERE state='installed' ORDER BY version DESC LIMIT 1").fetchone()
-        pending = db.execute("SELECT * FROM jobs WHERE state != 'installed'").fetchone()
+        pending = db.execute("SELECT * FROM jobs WHERE state IN ('accepted','installing')").fetchone()
+        is_active_revoked = bool(active and db.execute("SELECT 1 FROM revocations WHERE id=?", (active["id"],)).fetchone())
         if active:
             verify_installed(root, active)
-        return dict(active=receipt(active) if active else None, pending=receipt(pending) if pending else None,
+        return dict(active=receipt(active) if active and not is_active_revoked else None,
+                    pending=receipt(pending) if pending else None,
                     completed=db.execute("SELECT COUNT(*) FROM jobs WHERE state='installed'").fetchone()[0])
+
+
+def revocation_status(root):
+    """Historical revocation view separate from the existing three-field status."""
+    with closing(connect(root)) as db:
+        db.execute("BEGIN")
+        _policy(db)
+        latest = db.execute("SELECT * FROM jobs WHERE state='installed' ORDER BY version DESC LIMIT 1").fetchone()
+        revoked = db.execute("SELECT id FROM revocations ORDER BY id").fetchall()
+        return dict(last_installed=receipt(latest) if latest else None,
+                    revoked=[row["id"].hex() for row in revoked])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("init", "apply", "status", "recover"):
+    for action in ("init", "apply", "status", "recover", "revoke", "revocation-status"):
         command = commands.add_parser(action)
         command.add_argument("root", type=Path)
         if action == "init":
@@ -320,6 +446,9 @@ def main():
         if action == "apply":
             for name in ("manifest", "signatures", "image"):
                 command.add_argument(name, type=Path)
+        if action == "revoke":
+            for name in ("manifest", "revocation_signatures"):
+                command.add_argument(name, type=Path)
     a = parser.parse_args()
     if a.action == "init":
         init(a.root, bytes.fromhex(a.target_hex), bytes.fromhex(a.policy_hex),
@@ -328,8 +457,11 @@ def main():
     elif a.action == "apply":
         result = apply(a.root, bounded(a.manifest, BODY.size), bounded(a.signatures, SIGNATURE_BYTES),
                        bounded(a.image, IMAGE_LIMIT))
+    elif a.action == "revoke":
+        result = revoke(a.root, bounded(a.manifest, BODY.size),
+                        bounded(a.revocation_signatures, SIGNATURE_BYTES))
     else:
-        result = (recover if a.action == "recover" else status)(a.root)
+        result = (recover if a.action == "recover" else revocation_status if a.action == "revocation-status" else status)(a.root)
     print(json.dumps(result))
 
 

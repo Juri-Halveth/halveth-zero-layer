@@ -21,7 +21,7 @@ ARCHIVE_HASH = "4d0d1473ec2e093b0aa6d6fc6e9018978770dc63720e06d520304e7a68e2ed24
 BINARY_HASH = "4e7ec1192f5ec9767cd3c45b836dbf4a709d5e5c8b9fa11d29cc23b5b4063c96"
 ARCHIVE_BYTES = 28_152_596
 TARGET = hashlib.sha256(b"HALVETH/isolated/quantus-linux-arm64/v1").digest()
-POLICY = hashlib.sha256(b"HALVETH/public-fixtures/dual-approval/v1").digest()
+POLICY = hashlib.sha256(b"HALVETH/public-fixtures/dual-approval/v2").digest()
 
 
 def release_bytes(path):
@@ -72,7 +72,7 @@ def run(station, image):
     status = u.status(station)
     if first != retry or status != {"active": first, "pending": None, "completed": 1}:
         raise RuntimeError("repeat or final state differs from expected single acceptance")
-    embedded = inspect_staged(station / "packages" / first["sha256"])
+    embedded = inspect_staged(station / "packages" / first["package_id"])
     return {"package": ASSET, "upstream_url": RELEASE, "archive_bytes": len(image),
             "embedded_binary": embedded, "signers": "public local demo fixtures",
             "operation": "stage archive in isolated directory", "checks": checks,

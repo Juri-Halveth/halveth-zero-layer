@@ -1,0 +1,107 @@
+{
+  "contract_version": "3.2.0",
+  "work_classes": ["LOCAL_REPRODUCTION", "GENERAL_SECURITY_RESEARCH"],
+  "network_active": true,
+  "state_changing": true,
+  "critical_factual_proof": false,
+  "proven": [
+    "Within the isolated Quantus DevNet and synthetic v4 stations, a finalized dual-signed 1.0.1 floor prevented a repeat 1.0.0 installation on two stations and a reset station.",
+    "The tested local SQLite ordering prevented a revoked open approval from completing.",
+    "Side-by-side synthetic storage 2 to 3 to 4 migration preserved the original station database bytes in the tested cases."
+  ],
+  "falsified": [
+    "In the tested local model, two identical static best-head reads did not satisfy the progress requirement.",
+    "An unfinalized issuer remark did not permit a new installation in the observed DevNet run."
+  ],
+  "deepest_unknown": [
+    "Global distributed freshness and finality beyond the controlled one-node DevNet, and an atomic order between Chain publication and every station commit."
+  ],
+  "why_unknown": [
+    "No independent production consensus witness or cross-system atomic transaction was available; the isolated DevNet had zero peers."
+  ],
+  "known_techniques_relevant": [
+    "ML-DSA-87 and SLH-DSA-SHA2-256s dual signature verification",
+    "domain-separated fixed-width messages",
+    "SHA-512 certificate predecessor binding",
+    "Substrate System.remark_with_event",
+    "canonical header and finality RPC scan",
+    "SQLite BEGIN IMMEDIATE and no-replace file publication"
+  ],
+  "historical_analogues": [
+    "The published v1 local station without a shared minimum-version journal",
+    "the preceding v2 storage-3 migration candidate and v4 local revocation branch"
+  ],
+  "available_tools": [
+    "official Quantus DevNet node v1.0.10 on WSL",
+    "locally patched official Quantus CLI v2.3.0 in isolated test-wallet home",
+    "Windows and Linux native Rust verifiers",
+    "Python 3 and SQLite",
+    "read-only raw RPC capture"
+  ],
+  "missing_measurement_capability": [
+    "independent mainnet consensus and globally current chain witness",
+    "ARM64 runtime on a disposable target",
+    "physical power-failure injection",
+    "production service-state witness"
+  ],
+  "custom_tool_needed": [
+    "A separately authorized distributed finality and freshness witness before any production policy claim."
+  ],
+  "counterhypothesis": [
+    "The observed acceptance sequence depends on the controlled local DevNet; a separate network partition could expose a different current floor despite locally advancing blocks."
+  ],
+  "next_w_question": [
+    "Which independently verifiable network freshness condition can both stations enforce before a production install commit?"
+  ],
+  "next_recursive_level": [
+    "Bounded design review of distributed finality, publication race, and station rollback using the same v2 candidate."
+  ],
+  "next_safe_experiment": [
+    "If authorized later, use disposable multi-node DevNet partitions and a physical test medium without productive node or wallet effects."
+  ],
+  "stop_condition": [
+    "Stop on unexpected genesis, issuer, group, policy, runtime, header link, event, finality, chain progress, signature, source hash, file type, or ownership."
+  ],
+  "critical_proof_condition": [
+    "A productive distributed security claim requires independent consensus/freshness evidence, a bounded cross-system publication race, and an authorized cutover."
+  ],
+  "boundary": [
+    "Local synthetic stations and a single operator-owned isolated Quantus DevNet; no mainnet transaction, productive key, productive service, push, or publication."
+  ],
+  "reopen_trigger": [
+    "A reviewed policy for distributed freshness, revocation dissemination, rollback protection, and an authorized disposable multi-node test becomes available."
+  ],
+  "authorization_contract": {
+    "target": "Disposable local v2 integration stations and one isolated Quantus DevNet",
+    "owner": "HALVETH project operator",
+    "authorization_source": "User request for the local v2 integration candidate and DevNet demonstration on 2026-12-12",
+    "program_policy": "No mainnet transactions, productive keys, wallet or node changes, main push, or publication",
+    "in_scope_asset": "Existing halveth-zero-layer repository worktree and isolated synthetic station and DevNet directories",
+    "test_identity": "Public crystal_alice DevNet wallet and deterministic HALVETH Rust fixture keys only",
+    "prerequisites": "Pinned Quantus DevNet genesis, local runtime, repository source, genuine Rust verifiers, and operator-controlled paths",
+    "stop_condition": "Any out-of-scope endpoint or unexpected chain, signature, file, schema, or state",
+    "data_boundary": "Public development keys, inert package bytes, local raw RPC evidence; no productive secret or third-party traffic",
+    "evidence_output": "Native test receipts, DevNet evidence.json, chain-proof.json, source report, and local proof archive",
+    "valid_at": "2026-12-12T16:16:11Z"
+  },
+  "claims": [
+    {
+      "term": "two model stations installed 1.0.1 after a finalized 1.0.1 floor and rejected 1.0.0",
+      "object_or_referent": "isolated DevNet integration run",
+      "scope": "one controlled Quantus DevNet and disposable PC/Pi model directories",
+      "source": "evidence.json and chain-proof.json in the local archive",
+      "version": "v2 storage 4 candidate; Quantus node 1.0.10 runtime spec 153",
+      "valid_at": "2026-12-12T16:16:11Z",
+      "evidence_state": "OBSERVED"
+    },
+    {
+      "term": "globally current minimum version on production Quantus",
+      "object_or_referent": "production distributed chain view",
+      "scope": "mainnet and real stations",
+      "source": "not measured",
+      "version": "unimplemented production deployment",
+      "valid_at": "2026-12-12T16:16:11Z",
+      "evidence_state": "NOT_PROVEN"
+    }
+  ]
+}
