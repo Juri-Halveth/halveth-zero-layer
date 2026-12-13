@@ -1,4 +1,6 @@
-# HALVETH Zero-Layer · v2 Integrationskandidat im Labor
+# HALVETH Zero-Layer · v2 Research Preview
+
+**Forschungsstand für isolierte Tests.** Das Freigabeprotokoll ist v2. Neue Stationen verwenden Ablagerevision 4. Die produktive Nutzung, eine Mainnet-Anbindung und die Übernahme in den Hauptzweig sind nicht Gegenstand dieser Vorschau. Die [Testanleitung](#vollständige-lokale-tests-und-ci) verwendet öffentliche Testschlüssel.
 
 **[Reproduce the Quantus DevNet demo in English](research/devnet/README.md)**
 · [Messwerte und Skalierungsgrenze](research/devnet/COST.md)

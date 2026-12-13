@@ -1,6 +1,8 @@
 # ZL-005: isolierter Widerrufsprototyp
 
-Stand: lokaler Forschungsbranch `codex/zero-layer-zl005-revocation`. Die
+Der [Integrationsstand](INTEGRATION-v2-PRUEFBERICHT.md) enthält den lokalen Widerruf in Ablage 4 und die [Migration aus Ablage 3](migration_v3_to_v4/README.md). Dieser Text dokumentiert den vorangegangenen Prototyp. Die Verteilung von Widerrufen zwischen Geräten bleibt offen.
+
+Damals verwendeter Forschungsbranch `codex/zero-layer-zl005-revocation`. Die
 Widerrufsänderungen wurden auf den geprüften ZL-007-Quellstand
 `4534d371e924108c3a9d0b52d368598ab062790e` portiert. Der Branch enthält
 auch die getrennte ZL-004-Analyse. Die Teststationen und Freigaben sind
@@ -140,6 +142,6 @@ Freigabe-Infrastruktur. Keine Sicherheitsbehauptung über produktive Nodes,
 Wallets oder eine schon wirksame globale Sperre folgt aus diesen lokalen
 Tests.
 
-Der Branch ist ein lokaler Forschungskandidat. Seine Übernahme in eine
+Der damalige Branch war ein lokaler Forschungskandidat. Eine Übernahme in eine
 akzeptierte Version benötigt eine getrennte Architektur- und
-Migrationsentscheidung. ZL-004 bleibt eine eigene Architekturfrage.
+Migrationsentscheidung. ZL-004 wurde in diesem Prototyp getrennt untersucht.

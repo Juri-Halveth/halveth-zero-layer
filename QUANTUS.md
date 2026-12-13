@@ -1,6 +1,8 @@
 # Quantus und die lokale Freigabe
 
-## Was die Demo ausführt
+## Historischer Archivversuch mit v1
+
+Die Werte und die Browserquittung in diesem Abschnitt stammen aus dem v1-Versuch. Der [heutige Archivadapter](pilot/quantus_release_demo.py) behält die Zielkennung des Linux-ARM64-Archivs bei und verwendet die Policy `HALVETH/public-fixtures/dual-approval/v2`. Er bindet das Paket mit SHA-512 und SHA3-512. Die SHA-256-Referenzen in der Tabelle dienen dem Abgleich des Archivs und der enthaltenen Datei. Die [isolierte DevNet-Demo](research/devnet/README.md) prüft separat die Mindestversion.
 
 Das [Release v1.0.5](https://github.com/Quantus-Network/chain/releases/tag/v1.0.5) und der unten verglichene Pull Request sind getrennte Quellen. [Die Demo](pilot/quantus_release_demo.py) verwendet `quantus-node-v1.0.5-aarch64-unknown-linux-gnu.tar.gz`.
 
@@ -9,7 +11,7 @@ Das [Release v1.0.5](https://github.com/Quantus-Network/chain/releases/tag/v1.0.
 | [Archiv laut GitHub-Release](https://github.com/Quantus-Network/chain/releases/expanded_assets/v1.0.5) | 28.152.596 | `4d0d1473ec2e093b0aa6d6fc6e9018978770dc63720e06d520304e7a68e2ed24` |
 | Einziger regulärer Eintrag `quantus-node`, lokal gemessen | 73.816.720 | `4e7ec1192f5ec9767cd3c45b836dbf4a709d5e5c8b9fa11d29cc23b5b4063c96` |
 
-Die 64-MiB-Grenze bezieht sich auf das gespeicherte Archiv. Der Adapter signiert dessen Hash im Installationsmanifest mit den [öffentlichen Testschlüsseln](examples/update_fixture.rs). Er setzt die ID auf 1 und die Version auf 1.0.5. Ziel und Policy sind die SHA-256-Werte von `HALVETH/isolated/quantus-linux-arm64/v1` und `HALVETH/public-fixtures/dual-approval/v1`. Die enthaltene Binärdatei wird nur im Speicherstrom geprüft. Der zweite Hash ist eine lokale Referenzmessung.
+Die 64-MiB-Grenze bezieht sich auf das gespeicherte Archiv. Der damalige v1-Adapter signierte dessen Hash im Installationsmanifest mit den [öffentlichen Testschlüsseln](examples/update_fixture.rs). Er setzte die ID auf 1 und die Version auf 1.0.5. Ziel und Policy sind die SHA-256-Werte von `HALVETH/isolated/quantus-linux-arm64/v1` und `HALVETH/public-fixtures/dual-approval/v1`. Die enthaltene Binärdatei wird nur im Speicherstrom geprüft. Der zweite Hash ist eine lokale Referenzmessung.
 
 Die [Quittung](web/receipt.json) zeigt drei Ablehnungen und eine einzige abgeschlossene Freigabe trotz Wiederholung. Die beiden Einzelsignaturen scheitern schon an der Länge. Die [Tests](pilot/test_node_update.py) prüfen zusätzlich beide Signaturteile bei vollständiger Länge. Der Lauf belegt die lokale Paketablage. Er sagt nichts über eine laufende Node oder eine Transaktion aus.
 

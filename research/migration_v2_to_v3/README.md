@@ -8,6 +8,11 @@ The newer installer source is pinned to
 `d3d18df20d31a5c3a70118402b31c008bcd6d4228d74ed76ded5e3b69f309820`
 at local commit `4534d371e924108c3a9d0b52d368598ab062790e`.
 
+Storage revision 3 is an intermediate format. The integrated station uses
+revision 4. Follow the [second migration](../migration_v3_to_v4/README.md)
+for a separate copy. Run [the full suite](../ci.py) from a full checkout
+to obtain the pinned historical inputs automatically.
+
 ## Migration contract
 
 The caller supplies an operator-controlled, **quiescent** v2 source directory,
@@ -83,8 +88,8 @@ that image. Later `recover` was exercised only in a disposable test station.
 ## Reproduction
 
 On Windows, run `test_migration.py` with the original v2 project at commit
-`3325efdc250de862c7e9958a0554aa5e38c82a0e` as `--old`, this v3
-checkout as `--new`, and its separately built candidate `verify_update.exe`
+`3325efdc250de862c7e9958a0554aa5e38c82a0e` as `--old`, the historical v3
+checkout at `4534d371e924108c3a9d0b52d368598ab062790e` as `--new`, and its separately built candidate `verify_update.exe`
 as `--new-verifier`. The test uses synthetic images and public test keys. It
 creates private temporary stations and cleans them up. Under WSL/Ubuntu,
 `linux.sh` takes the absolute paths to those two checkouts as arguments. The

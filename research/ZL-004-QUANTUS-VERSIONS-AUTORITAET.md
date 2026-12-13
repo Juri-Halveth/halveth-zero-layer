@@ -2,6 +2,10 @@
 
 Stand: 2026-12-12. Quellengebundene Architekturprüfung des öffentlichen Quantus-Repositories bei `main` `46d728a69f604d18ad0f5870ba993d75435a50b2` und des vorhandenen Zero-Layer-v2-Quellstands. Keine Quantus-RPC-Abfrage, Transaktion, Wallet-Aktion, Änderung eines produktiven Nodes oder Behauptung über den aktuellen Zustand der Live-Chain.
 
+## Einordnung des damaligen Entwurfs
+
+Diese Untersuchung ging der [DevNet-Integration](INTEGRATION-v2-PRUEFBERICHT.md) voraus. Im aktuellen Versuch autorisiert HALVETH die Mindestversion mit beiden Signaturen. Quantus protokolliert die Zertifikatsreferenz. Die Grenzen der beobachteten Historie und des einzelnen Knotens bleiben bestehen.
+
 ## Entscheidung
 
 **Der vorhandene öffentliche Quantus-Stand ist nicht unmittelbar eine bindende Versionsautorität für Zero-Layer.** Er enthält keinen beobachteten HALVETH-Floor-Registry-Vertrag, keine verbindliche Zuordnung von Quantus-Runtime- oder Binary-Versionen zu Zero-Layer-Paketen und keine vorhandene Zero-Layer-Annahmeregel. Ein Betreiber könnte einen kanonischen Floor-Record über einen signierten Quantus-`remark_with_event` verankern. Die Bindung entstünde dann durch eine ausdrücklich konfigurierte Autorität, eine verifizierte Chain-Beobachtung, vollständige Verarbeitung des relevanten Verlaufs und eine lokale Ablehnungsregel im Installer. Der Remark allein erzeugt diese Bindung nicht.
