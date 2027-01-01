@@ -1,5 +1,7 @@
 # HALVETH Zero-Layer
 
+[HALVETH und LUCINETA · Einordnung der Softwarefreigabe](https://github.com/Juri-Halveth/halveth-forschungslabor/blob/main/SYSTEME.md)
+
 Ein Release-Team möchte genau **ein Paket für ein bestimmtes Ziel** freigeben. Dieser kleine Forschungsprototyp prüft zwei Signaturen über dieselbe Nachricht und legt nur die genehmigten Bytes in einer lokalen Station ab. Er funktioniert ohne Blockchain, Wallet oder laufende Node.
 
 **Die Regel** verlangt eine gültige ML-DSA-87-Signatur **und** eine gültige SLH-DSA-SHA2-256s-Signatur. Außerdem müssen Ziel, Policy, Auftrags-ID, Version und der SHA-256 der Paketbytes zu den Regeln der Station passen. `installed` bezeichnet eine geprüfte Datei und den abgeschlossenen SQLite-Eintrag. Der Pilot entpackt, startet und ersetzt keinen Dienst.
