@@ -25,22 +25,9 @@ python -B pilot/node_update.py status ../demo-station
 
 Das Stationsverzeichnis darf noch nicht existieren. Die Demo schreibt 35 inerte Bytes. `first` und `retry` müssen gleich sein. `status` zeigt Version `1.0.0`, `"pending": null` und `"completed": 1`. Die Zeiten im Rust-Test sind Einzelwerte des jeweiligen Rechners. Durchsatz und Laufzeit auf einem Raspberry Pi sind offen.
 
-## Ein echtes Quantus-Archiv als Testdaten
+## Paketfreigabe im Labor
 
-```sh
-bash demo.sh
-```
-
-Alternativ unter PowerShell mit `python -B pilot/quantus_release_demo.py`. Die Demo lädt das fest ausgewählte [Linux-ARM64-Archiv v1.0.5](https://github.com/Quantus-Network/chain/releases/expanded_assets/v1.0.5), baut die Werkzeuge und meldet den Pfad zur Quittung. Mit vorhandenem Archiv und Cargo-Cache geht es auch offline.
-
-```sh
-bash demo.sh --offline --archive ../quantus-node-v1.0.5-aarch64-unknown-linux-gnu.tar.gz --station ../quantus-station
-python -B pilot/node_update.py status ../quantus-station
-```
-
-Der [Adapter](pilot/quantus_release_demo.py) prüft Größe und veröffentlichten SHA-256, lässt das Manifest für das **komprimierte Archiv** lokal signieren und liest die enthaltene Datei nach der Ablage zum Hashen als Datenstrom. Drei Gegenproben, Original und Wiederholung stehen in der [Referenzquittung](web/receipt.json). Öffne nach dem Klonen [web/index.html](web/index.html) lokal im Browser. Das interaktive Modell illustriert die Schritte. Die kryptografische Prüfung läuft in Rust.
-
-[Quantus-Vergleich mit PR #746 und exakten Grenzen](QUANTUS.md) · Die Paketfreigabe arbeitet außerhalb der Chain. Der verglichene PR wählt pro Transaktionssignatur ein Verfahren. Quantus ist der technische Bezug des Versuchs. Eine Kooperation oder Übernahme wird nicht vorausgesetzt.
+Die Installation verwendet eine neue, projektneutrale Signaturdomäne für Pakete (v2). Das Build-Format bleibt v1. Alte Installationssignaturen gelten hier nicht. Für die Demo immer ein neues Verzeichnis verwenden. Bestehende Stationen und Quittungen bei ihrer ursprünglichen Version belassen. Keine automatische Migration.
 
 ## Welche Bytes zählen
 
@@ -49,7 +36,7 @@ Der [Rust-Kern](src/lib.rs) verwendet zwei getrennte v1-Nachrichten. Jede beginn
 | Zweck | Präfix einschließlich `\0` | Felder in Byte |
 |---|---|---|
 | Build | `HALVETH/approve-build/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0` | Netz 32, Policy 32, ID 16, SHA-256 32 |
-| Installation | `HALVETH/install/quantus-node/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0` | Ziel 32, Policy 32, ID 16, Version 3 × u32 Big-Endian, SHA-256 32 |
+| Installation | `HALVETH/install/package/v2/ML-DSA-87+SLH-DSA-SHA2-256s\0` | Ziel 32, Policy 32, ID 16, Version 3 × u32 Big-Endian, SHA-256 32 |
 
 Die Build-Nachricht misst 165 Byte, die Installationsnachricht 184 Byte einschließlich des 124-Byte-Manifests (`>32s32s16sIII32s`). Der [Prüfer](src/bin/verify_update.rs) erwartet auf stdin exakt 37.199 Byte. Zuerst kommen die beiden öffentlichen Schlüssel (2.592 und 64 Byte), dann das Manifest und die beiden Signaturen (4.627 und 29.792 Byte). ML steht jeweils vor SLH. Fehler in einem Verfahren beenden die Freigabe. Die 34.419 Signaturbytes sagen nichts über eine Addition von Sicherheitsbits aus.
 

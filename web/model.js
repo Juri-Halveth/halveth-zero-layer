@@ -7,10 +7,10 @@
   const layers = ["Paket", "Sollwert", "Signaturen", "Ablage", "Quittung"];
   const views = ["eye", "vortex", "corridor", "thrust"];
   const descriptions = [
-    "Das ausgewählte Release ist Quantus v1.0.5 für Linux auf ARM64.",
+    "Die Demo verwendet ein inertes Testpaket mit 35 Bytes.",
     "Der Prüfer vergleicht den SHA-256 der Paketbytes mit dem gebundenen Sollwert.",
     "ML-DSA-87 und SLH-DSA-SHA2-256s bestätigen dasselbe Manifest für dasselbe Zielprofil.",
-    "Die Teststation legt das geprüfte Archiv unter seinem SHA-256 ab.",
+    "Die Teststation legt das geprüfte Paket unter seinem SHA-256 ab.",
     "Die gespeicherten Bytes stimmen. Ein abgeschlossener Auftrag trägt Version, ID und SHA-256."
   ];
   function state(scenario, time) {
