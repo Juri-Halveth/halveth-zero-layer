@@ -48,7 +48,7 @@ pub fn verify_approval(
 
 /// Wire body: target[32], policy[32], request[16], three u32 BE versions, SHA-256[32].
 pub const UPDATE_BODY_BYTES: usize = 124;
-const UPDATE_DOMAIN: &[u8] = b"HALVETH/install/quantus-node/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0";
+const UPDATE_DOMAIN: &[u8] = b"HALVETH/install/package/v2/ML-DSA-87+SLH-DSA-SHA2-256s\0";
 
 pub fn update_message(
     body: &[u8; UPDATE_BODY_BYTES],

@@ -6,7 +6,7 @@ use slh_dsa::Sha2_256s;
 use std::time::Instant;
 
 #[test]
-fn v1_messages_match_the_wire_format() {
+fn build_v1_and_package_v2_messages_match_the_wire_format() {
     let job = BuildApproval {
         network: [1; 32],
         policy: [2; 32],
@@ -21,7 +21,7 @@ fn v1_messages_match_the_wire_format() {
     assert_eq!(job.signing_bytes().as_slice(), build);
 
     let body = std::array::from_fn(|i| i as u8);
-    let mut update = b"HALVETH/install/quantus-node/v1/ML-DSA-87+SLH-DSA-SHA2-256s\0".to_vec();
+    let mut update = b"HALVETH/install/package/v2/ML-DSA-87+SLH-DSA-SHA2-256s\0".to_vec();
     update.extend(0u8..124);
     assert_eq!(update_message(&body).as_slice(), update);
 }

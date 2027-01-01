@@ -4,4 +4,4 @@ state.db
 state.db-*
 **/packages/
 /demo-station/
-quantus-node-*.tar.gz
+*.tar.gz
